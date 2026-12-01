@@ -25,6 +25,7 @@ import {
   collectionCreateLimiter,
 } from '../../lib/rate-limit'
 import { computeICalETag } from '../../lib/calendar-response'
+import type { CalendarSource } from '../../types/calendar'
 
 // Creation-time URL validation would hit the network; everything else is real.
 vi.mock('../../lib/calendar-utils', async () => {
@@ -144,7 +145,7 @@ describe('regression: feed end to end (POST → store → GET feed)', () => {
     expect(res.headers.get('content-disposition')).toBe(
       'attachment; filename="Sean---All--test-.ics"'
     )
-    expect(res.headers.get('x-calendar-events-count')).toBe('8')
+    expect(res.headers.get('x-calendar-events-count')).toBe('9')
     expect(res.headers.get('x-calendar-sources-processed')).toBe('2')
     expect(res.headers.get('x-calendar-sources-total')).toBe('2')
     expect(res.headers.get('x-calendar-warnings')).toBe(
@@ -283,6 +284,43 @@ describe('regression: feed end to end (POST → store → GET feed)', () => {
     expect(res.headers.get('x-collection-name')).toBe('Sean - All (test)')
     expect(res.headers.get('x-calendar-sources-count')).toBe('2')
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('serves the golden feed for a legacy stored row missing optional source fields', async () => {
+    // Rows written by older versions may lack color/syncStatus/updatedAt and
+    // carry no management token. Seed the store directly, bypassing POST.
+    globalThis.calendarCollections = [
+      {
+        guid: 'legacy-row',
+        name: 'Legacy',
+        createdAt: '2025-08-24T00:00:00.000Z',
+        calendars: [
+          {
+            id: 1,
+            url: WORK_URL,
+            name: 'Work',
+            enabled: true,
+            createdAt: '2025-08-24T00:00:00.000Z',
+          },
+          {
+            id: 2,
+            url: PERSONAL_URL,
+            name: 'Personal',
+            enabled: true,
+            createdAt: '2025-08-24T00:00:00.000Z',
+          },
+        ] as unknown as CalendarSource[],
+      },
+    ]
+    stubFetchByUrl({
+      [WORK_URL]: fixture('work.ics'),
+      [PERSONAL_URL]: fixture('personal.ics'),
+    })
+
+    const res = await getFeed(feedRequest('legacy-row'), params('legacy-row'))
+
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe(fixture('combined.golden.ics'))
   })
 
   describe('source settings persistence (PUT/GET round-trip)', () => {

@@ -93,8 +93,8 @@ describe('regression: combined feed output', () => {
 
       expect(result.status).toBe('ok')
       expect(result.calendarsProcessed).toBe(2)
-      // 5 work + 4 personal events, minus 1 duplicate shared-dinner UID.
-      expect(result.eventsCount).toBe(8)
+      // 6 work + 4 personal events, minus 1 duplicate shared-dinner UID.
+      expect(result.eventsCount).toBe(9)
       expect(result.warnings).toEqual(['Removed 1 duplicate events'])
       expect(result.errors).toEqual([])
       await expect(result.icalContent).toMatchFileSnapshot(
@@ -226,6 +226,25 @@ describe('regression: combined feed output', () => {
       )
     })
 
+    it('preserves a parameterised SUMMARY folded with a TAB continuation', async () => {
+      const events = await combinedWorkEvents()
+      const outlook = events.find(e => e.includes('@outlook.example'))
+      expect(outlook).toContain(
+        'SUMMARY;LANGUAGE=en-US:Quarterly budget review with finance and the\r\n\t external auditors'
+      )
+    })
+
+    it('preserves X-ALT-DESC and a VALARM carrying its own SUMMARY/DESCRIPTION/ATTENDEE', async () => {
+      const events = await combinedWorkEvents()
+      const outlook = events.find(e => e.includes('@outlook.example'))
+      expect(outlook).toContain(
+        'X-ALT-DESC;FMTTYPE=text/html:<html><body><p>Confidential agenda</p></body></html>'
+      )
+      expect(outlook).toContain(
+        'BEGIN:VALARM\r\nACTION:EMAIL\r\nSUMMARY:Budget review reminder\r\nDESCRIPTION:Bring the confidential forecast\r\nATTENDEE:mailto:cfo@work.example.com\r\nTRIGGER:-PT1H\r\nEND:VALARM'
+      )
+    })
+
     it('keeps a nested VALARM inside its event', async () => {
       const [standup] = await combinedWorkEvents()
       expect(standup).toContain(
@@ -250,7 +269,7 @@ describe('regression: combined feed output', () => {
       expect(icalContent).not.toMatch(/SUMMARY:Busy/)
       // Only the source's own CATEGORIES and VALARM survive.
       expect(icalContent.match(/^CATEGORIES:/gm)).toHaveLength(1)
-      expect(icalContent.match(/BEGIN:VALARM/g)).toHaveLength(1)
+      expect(icalContent.match(/BEGIN:VALARM/g)).toHaveLength(2)
       // Private details remain (privacy mode is opt-in, not default).
       expect(icalContent).toContain('LOCATION:12 Clinic St')
     })
@@ -346,9 +365,9 @@ describe('regression: combined feed output', () => {
         source(WORK_URL, 'Work again', { id: 2 }),
       ])
 
-      expect(result.eventsCount).toBe(5)
+      expect(result.eventsCount).toBe(6)
       expect(result.icalContent.match(/BEGIN:VTIMEZONE/g)).toHaveLength(1)
-      expect(result.warnings).toEqual(['Removed 5 duplicate events'])
+      expect(result.warnings).toEqual(['Removed 6 duplicate events'])
     })
   })
 
@@ -380,7 +399,7 @@ describe('regression: combined feed output', () => {
       const result = await combineICalFeeds(BOTH_SOURCES)
 
       expect(result.status).toBe('partial')
-      expect(result.eventsCount).toBe(5)
+      expect(result.eventsCount).toBe(6)
     })
 
     it('ignores an unterminated trailing VEVENT', async () => {

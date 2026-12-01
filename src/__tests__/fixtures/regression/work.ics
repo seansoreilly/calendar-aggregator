@@ -76,4 +76,21 @@ DTSTAMP:20261120T010203Z
 UID:shared-dinner@example.org
 SUMMARY:Team dinner (work copy)
 END:VEVENT
+BEGIN:VEVENT
+UID:040000008200E00074C5B7101A82E008000000001@outlook.example
+DTSTART;TZID=Australia/Melbourne:20261125T110000
+DTEND;TZID=Australia/Melbourne:20261125T120000
+DTSTAMP:20261120T010203Z
+SUMMARY;LANGUAGE=en-US:Quarterly budget review with finance and the
+	 external auditors
+X-ALT-DESC;FMTTYPE=text/html:<html><body><p>Confidential agenda</p></body></html>
+X-MICROSOFT-CDO-BUSYSTATUS:BUSY
+BEGIN:VALARM
+ACTION:EMAIL
+SUMMARY:Budget review reminder
+DESCRIPTION:Bring the confidential forecast
+ATTENDEE:mailto:cfo@work.example.com
+TRIGGER:-PT1H
+END:VALARM
+END:VEVENT
 END:VCALENDAR
