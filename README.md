@@ -36,6 +36,31 @@ curl -X POST https://www.calendar-aggregator.online/api/collections \
 
 The response includes a `managementToken`. **It is returned only once** — save it. It is required to update or delete the collection and is never included in any later response.
 
+### Per-source processing (opt-in)
+
+Each source can carry optional settings. They are all off by default: a source without them is passed through byte-for-byte, exactly as before.
+
+| Setting           | Type     | Effect                                                                                                                                                                                  |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tagTitle`        | boolean  | Prefix each event title with `[source name] `                                                                                                                                           |
+| `tagCategory`     | boolean  | Add the source name as an extra `CATEGORIES` value                                                                                                                                      |
+| `busyOnly`        | boolean  | Keep only scheduling data (times, recurrence, UID, status, free/busy) and set the title to `Busy`; descriptions, locations, attendees, reminders, links and `X-` properties are removed |
+| `includeKeywords` | string[] | Keep only events whose title, location or description contains one of these (case-insensitive, literal text)                                                                            |
+| `excludeKeywords` | string[] | Drop events whose title, location or description contains one of these; exclude wins over include                                                                                       |
+
+```json
+{
+  "url": "https://...",
+  "name": "Work",
+  "busyOnly": true,
+  "excludeKeywords": ["lunch"]
+}
+```
+
+Keyword lists hold at most 20 entries of up to 100 characters. Settings apply to that source's own events before duplicates across sources are removed, and moved occurrences of a recurring series are kept or dropped together with the series. `busyOnly` is a stored setting on purpose: it cannot be switched off from the feed URL.
+
+On `PUT`, settings are matched to the existing source by URL. Omitting a setting keeps its stored value; send `null`, `false` or `[]` to clear it.
+
 ### Feed visibility
 
 Feed URLs are not authenticated: anyone who has the URL can read the combined feed. This is by design, because calendar apps subscribe to a plain URL and cannot send credentials.
@@ -56,6 +81,7 @@ Returns `text/calendar`. Subscribe to this URL in any calendar app.
 Optional query parameters:
 
 - `timeout=5000` — per-source fetch timeout in milliseconds (1000–30000, default 15000)
+- `name=1` — label the feed with the collection name (`NAME` / `X-WR-CALNAME`) so calendar apps show it; any other value is ignored
 - `start=YYYY-MM-DD` / `end=YYYY-MM-DD` — only include events overlapping this inclusive date range (UTC days)
 - `past=<n><d|w|m|y>` / `future=<n><d|w|m|y>` — rolling window relative to the request time, e.g. `past=2w` drops events that ended more than two weeks ago, `future=3m` drops events starting more than three months ahead
 
@@ -99,7 +125,7 @@ curl -X PUT https://www.calendar-aggregator.online/api/collections/{guid} \
   -d '{ "name": "New Name" }'
 ```
 
-`PUT` and `DELETE` require the collection's management token as a bearer token. Collections created before tokens were introduced can still be modified without one. A web UI for editing lives at `/manage/{guid}`.
+`PUT` and `DELETE` require the collection's management token as a bearer token. Collections created before tokens were introduced have no token and are locked (`403`) until one is set. A web UI for editing, including the per-source processing settings, lives at `/manage/{guid}`.
 
 ### Other endpoints
 
