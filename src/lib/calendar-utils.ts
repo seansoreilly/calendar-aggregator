@@ -1,4 +1,9 @@
-import { CalendarSource } from '../types/calendar'
+import {
+  CalendarSource,
+  SOURCE_PROCESSING_KEYS,
+  SourceProcessing,
+  SourceProcessingInput,
+} from '../types/calendar'
 import { countVevents, fetchCalendarBody } from './calendar-fetch'
 
 /**
@@ -21,11 +26,52 @@ export function normalizeCalendarUrl(urlString: string): string {
 }
 
 /**
- * Builds a CalendarSource from raw input, normalizing URL and applying defaults
+ * Resolve per-source processing settings for a stored source.
+ *
+ * A key present on the input wins (`null`, `false` and empty lists clear it);
+ * a key absent from the input keeps `previous` (the stored source with the
+ * same URL), so clients that do not know about a setting never wipe it.
+ * Unset settings are returned as absent keys, never `false`/`[]`.
+ */
+export function resolveSourceProcessing(
+  input: SourceProcessingInput,
+  previous?: SourceProcessing
+): SourceProcessing {
+  const resolved: SourceProcessing = {}
+  for (const key of SOURCE_PROCESSING_KEYS) {
+    const value = Object.hasOwn(input, key) ? input[key] : previous?.[key]
+    if (value === true) {
+      if (key === 'tagTitle' || key === 'tagCategory' || key === 'busyOnly') {
+        resolved[key] = true
+      }
+    } else if (Array.isArray(value)) {
+      const keywords = value.map(k => k.trim()).filter(k => k.length > 0)
+      if (
+        keywords.length > 0 &&
+        (key === 'includeKeywords' || key === 'excludeKeywords')
+      ) {
+        resolved[key] = keywords
+      }
+    }
+  }
+  return resolved
+}
+
+/**
+ * Builds a CalendarSource from raw input, normalizing URL and applying
+ * defaults. `previous` is the stored source this one replaces (matched by
+ * normalised URL on update), whose processing settings carry over unless the
+ * input sets them.
  */
 export function buildCalendarSource(
-  cal: { url: string; name: string; color?: string; enabled?: boolean },
-  index: number
+  cal: {
+    url: string
+    name: string
+    color?: string
+    enabled?: boolean
+  } & SourceProcessingInput,
+  index: number,
+  previous?: SourceProcessing
 ): CalendarSource {
   return {
     id: index + 1,
@@ -35,6 +81,7 @@ export function buildCalendarSource(
     enabled: cal.enabled !== false,
     createdAt: new Date().toISOString(),
     syncStatus: 'idle',
+    ...resolveSourceProcessing(cal, previous),
   }
 }
 

@@ -15,8 +15,12 @@ import {
 import { PublicCollectionResponse } from '../types/calendar'
 import {
   CalendarRow,
+  EMPTY_PROCESSING,
   FIELD_CLASS,
+  buildFeedUrl,
   createRowId,
+  processingToRowFields,
+  rowToProcessingPayload,
   tokenStorageKey,
 } from '../lib/collection-form'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
@@ -35,6 +39,7 @@ function sourceToRow(
     name: source.name,
     color: source.color,
     enabled: source.enabled,
+    ...processingToRowFields(source),
   }
 }
 
@@ -55,6 +60,7 @@ export default function ManageCollectionForm({
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [copied, copyFeedUrl] = useCopyToClipboard()
+  const [includeNameInFeed, setIncludeNameInFeed] = useState(false)
 
   useEffect(() => {
     const stored = window.localStorage.getItem(tokenStorageKey(guid))
@@ -116,6 +122,7 @@ export default function ManageCollectionForm({
         name: `Calendar ${calendars.length + 1}`,
         color: '#3f7d58',
         enabled: true,
+        ...EMPTY_PROCESSING,
       },
     ])
   }
@@ -150,14 +157,13 @@ export default function ManageCollectionForm({
         body: JSON.stringify({
           name,
           description,
-          calendars: calendars.map(
-            ({ url, name: calName, color, enabled }) => ({
-              url,
-              name: calName,
-              color,
-              enabled,
-            })
-          ),
+          calendars: calendars.map(row => ({
+            url: row.url,
+            name: row.name,
+            color: row.color,
+            enabled: row.enabled,
+            ...rowToProcessingPayload(row),
+          })),
         }),
       })
 
@@ -229,7 +235,7 @@ export default function ManageCollectionForm({
 
   const feedUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/api/calendar/${guid}`
+      ? buildFeedUrl(window.location.origin, guid, includeNameInFeed)
       : ''
 
   if (loadState === 'loading') {
@@ -311,6 +317,22 @@ export default function ManageCollectionForm({
               )}
             </button>
           </div>
+          <label className="mt-2 flex items-start gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              id="include-name-in-feed"
+              checked={includeNameInFeed}
+              onChange={e => setIncludeNameInFeed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-ink"
+            />
+            <span>
+              Show the collection name in calendar apps
+              <span className="block text-xs text-graphite">
+                Adds <code className="font-mono">?name=1</code> to the URL.
+                Existing subscriptions are unaffected.
+              </span>
+            </span>
+          </label>
         </div>
 
         <div>
@@ -394,6 +416,7 @@ export default function ManageCollectionForm({
                 onRemove={removeCalendar}
                 canRemove={calendars.length > 1}
                 showEnabled
+                showProcessing
               />
             ))}
           </div>

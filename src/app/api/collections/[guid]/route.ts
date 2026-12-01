@@ -4,7 +4,10 @@ import {
   CalendarSource,
   UpdateCollectionRequest,
 } from '../../../../types/calendar'
-import { buildCalendarSource } from '../../../../lib/calendar-utils'
+import {
+  buildCalendarSource,
+  normalizeCalendarUrl,
+} from '../../../../lib/calendar-utils'
 import {
   deleteCollectionFromDatabase,
   updateCollectionInDatabase,
@@ -108,8 +111,21 @@ export async function PUT(
     if (body.name !== undefined) updates.name = body.name
     if (body.description !== undefined) updates.description = body.description
     if (body.calendars !== undefined) {
-      const processedCalendars: CalendarSource[] =
-        body.calendars.map(buildCalendarSource)
+      // Carry stored processing settings over to the source with the same
+      // URL, so a client that omits them (older UI, scripts) can't wipe them.
+      const previousByUrl = new Map<string, CalendarSource>()
+      for (const source of existing.calendars) {
+        const key = normalizeCalendarUrl(source.url)
+        if (!previousByUrl.has(key)) previousByUrl.set(key, source)
+      }
+      const processedCalendars: CalendarSource[] = body.calendars.map(
+        (cal, index) =>
+          buildCalendarSource(
+            cal,
+            index,
+            previousByUrl.get(normalizeCalendarUrl(cal.url))
+          )
+      )
 
       updates.calendars = processedCalendars
     }

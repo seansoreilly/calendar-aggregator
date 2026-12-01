@@ -236,3 +236,5 @@ builder.config.json
 !.claude/skills/
 nanobanana-output/
 current_ui.png
+# Regression test fixtures are committed (exact bytes matter)
+!src/__tests__/fixtures/**/*.ics

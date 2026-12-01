@@ -3,7 +3,18 @@ import {
   CalendarSource,
   CombineResult,
 } from '../types/calendar'
+
+/** Feed-level opt-in options (from the feed URL). */
+export interface CombineOptions {
+  /** When non-blank, emitted as NAME / X-WR-CALNAME in the header. */
+  calendarName?: string
+}
 import { fetchCalendarBody } from './calendar-fetch'
+import {
+  applySourceProcessing,
+  escapeICalText,
+  foldLine,
+} from './event-transforms'
 import {
   SOURCE_FETCH_CONCURRENCY,
   mapSettledWithConcurrency,
@@ -15,16 +26,24 @@ const MAX_TOTAL_EVENTS = 50_000
 const MS_PER_DAY = 86_400_000
 
 /**
- * Generate standard iCal header
+ * Generate standard iCal header. With a non-blank `calendarName` (opt-in via
+ * `?name=1`), also emit RFC 7986 NAME and the de-facto X-WR-CALNAME so
+ * calendar apps label the subscription.
  */
-function generateICalHeader(): string {
-  return [
+function generateICalHeader(calendarName?: string): string {
+  const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Calendar Aggregator//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-  ].join('\r\n')
+  ]
+  const name = calendarName?.trim()
+  if (name) {
+    const escaped = escapeICalText(name)
+    lines.push(foldLine(`NAME:${escaped}`), foldLine(`X-WR-CALNAME:${escaped}`))
+  }
+  return lines.join('\r\n')
 }
 
 /**
@@ -378,11 +397,15 @@ async function fetchRawICalContent(
  *
  * `dateRange`, when given, drops events outside the window after dedup and
  * before the size cap (see `filterEventsByDateRange`).
+ *
+ * Opt-in processing: each source's own settings (see `SourceProcessing`) are
+ * applied before dedup; `options.calendarName` adds a calendar name header.
  */
 export async function combineICalFeeds(
   calendars: CalendarSource[],
   timeoutMs: number = 15000,
-  dateRange?: CalendarDateRange
+  dateRange?: CalendarDateRange,
+  options: CombineOptions = {}
 ): Promise<CombineResult> {
   const result: CombineResult = {
     success: false,
@@ -444,7 +467,12 @@ export async function combineICalFeeds(
         'VTIMEZONE'
       )
 
-      allEvents.push(...events)
+      // Opt-in per-source settings (filters, busy-only, tagging) apply before
+      // cross-source dedup, so they only affect this source's copy of an
+      // event. A source without settings gets the same array back.
+      allEvents.push(
+        ...(calendar ? applySourceProcessing(events, calendar) : events)
+      )
       allTimezones.push(...timezones)
 
       if (events.length === 0) {
@@ -501,7 +529,7 @@ export async function combineICalFeeds(
   const icalParts: string[] = []
 
   // Add header
-  icalParts.push(generateICalHeader())
+  icalParts.push(generateICalHeader(options.calendarName))
 
   // Add timezones first (they need to be defined before events that reference them)
   if (uniqueTimezones.length > 0) {

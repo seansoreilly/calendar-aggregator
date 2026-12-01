@@ -1,0 +1,2 @@
+# Regression fixtures must keep their exact bytes (CRLF vs LF, BOM).
+src/__tests__/fixtures/**/*.ics -text

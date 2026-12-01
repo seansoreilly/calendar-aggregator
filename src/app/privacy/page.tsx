@@ -122,7 +122,9 @@ export default function PrivacyPage() {
                 </span>
                 <span>
                   <strong className="text-ink">Display preferences</strong>:
-                  Calendar names and colors you assign
+                  Calendar names and colors you assign, plus any per-calendar
+                  processing options you turn on (such as busy-only or keyword
+                  filters)
                 </span>
               </li>
               <li className="flex items-start gap-2">
