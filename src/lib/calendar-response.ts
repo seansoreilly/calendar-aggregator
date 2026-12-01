@@ -278,3 +278,13 @@ export function createCalendarHeadResponse(
     },
   })
 }
+
+/**
+ * Opt-in `?name=1` (or `true`): include the collection name in the feed
+ * header. Any other value, or none, is ignored rather than rejected, so
+ * existing feed URLs can never start failing.
+ */
+export function parseCalendarIncludeName(requestUrl: string): boolean {
+  const value = new URL(requestUrl).searchParams.get('name')
+  return value === '1' || value === 'true'
+}

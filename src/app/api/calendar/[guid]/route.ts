@@ -13,6 +13,7 @@ import {
   createCalendarPartialResponse,
   createCalendarSuccessResponse,
   parseCalendarDateRange,
+  parseCalendarIncludeName,
   parseCalendarTimeout,
 } from '../../../../lib/calendar-response'
 import { trackEvent } from '../../../../lib/analytics'
@@ -102,11 +103,13 @@ export async function GET(
         )
       }
 
-      const combineResult = await combineICalFeeds(
-        collection.calendars,
-        timeoutMs,
-        dateRange
-      )
+      // Feed-level options are opt-in; omit the argument entirely when none
+      // are set so the default call is exactly what it always was.
+      const combineResult = parseCalendarIncludeName(request.url)
+        ? await combineICalFeeds(collection.calendars, timeoutMs, dateRange, {
+            calendarName: collection.name,
+          })
+        : await combineICalFeeds(collection.calendars, timeoutMs, dateRange)
 
       // Total failure: no source could be fetched → 503.
       if (combineResult.status === 'failed') {

@@ -1,5 +1,40 @@
+/**
+ * Optional, per-source feed processing. Every field is opt-in: absent (or
+ * false / empty) means the source's events pass through byte-for-byte, so
+ * existing collections keep their exact output. Stored inside the source
+ * object in the `sources` JSON column; unset settings are absent keys.
+ */
+export interface SourceProcessing {
+  /** Prefix each event title with `[source name] `. */
+  tagTitle?: boolean
+  /** Add the source name as an extra CATEGORIES value. */
+  tagCategory?: boolean
+  /** Replace event details with "Busy", keeping only scheduling properties. */
+  busyOnly?: boolean
+  /** Keep only events whose title/location/description contains one of these. */
+  includeKeywords?: string[]
+  /** Drop events whose title/location/description contains one of these. */
+  excludeKeywords?: string[]
+}
+
+export const SOURCE_PROCESSING_KEYS = [
+  'tagTitle',
+  'tagCategory',
+  'busyOnly',
+  'includeKeywords',
+  'excludeKeywords',
+] as const satisfies readonly (keyof SourceProcessing)[]
+
+/**
+ * Settings as sent on create/update. On PUT an omitted key keeps the stored
+ * value and `null` clears it.
+ */
+export type SourceProcessingInput = {
+  [K in keyof SourceProcessing]?: SourceProcessing[K] | null
+}
+
 // Calendar source configuration
-export interface CalendarSource {
+export interface CalendarSource extends SourceProcessing {
   id: number
   url: string
   name: string
@@ -61,23 +96,27 @@ export interface CreateCollectionRequest {
   name: string
   description?: string
   customId?: string
-  calendars: Array<{
-    url: string
-    name: string
-    color?: string
-    enabled?: boolean
-  }>
+  calendars: Array<
+    {
+      url: string
+      name: string
+      color?: string
+      enabled?: boolean
+    } & SourceProcessingInput
+  >
 }
 
 export interface UpdateCollectionRequest {
   name?: string
   description?: string
-  calendars?: Array<{
-    url: string
-    name: string
-    color?: string
-    enabled?: boolean
-  }>
+  calendars?: Array<
+    {
+      url: string
+      name: string
+      color?: string
+      enabled?: boolean
+    } & SourceProcessingInput
+  >
 }
 
 // Public (GET-facing) collection shape returned by the collections API —

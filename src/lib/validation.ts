@@ -261,6 +261,74 @@ export function validateCalendarSourceUrl(url: string): void {
   }
 }
 
+/** Limits for per-source keyword filters. */
+export const MAX_KEYWORDS_PER_LIST = 20
+export const MAX_KEYWORD_LENGTH = 100
+
+const PROCESSING_FLAGS = ['tagTitle', 'tagCategory', 'busyOnly'] as const
+const PROCESSING_KEYWORD_LISTS = ['includeKeywords', 'excludeKeywords'] as const
+
+/**
+ * Validate the optional per-source processing settings. Each may be absent or
+ * null (null clears it on update); flags must be booleans and keyword lists
+ * capped arrays of short, control-character-free strings.
+ */
+function validateSourceProcessing(cal: object, index: number): void {
+  const settings = cal as Record<string, unknown>
+  for (const key of PROCESSING_FLAGS) {
+    const value = settings[key]
+    if (value !== undefined && value !== null && typeof value !== 'boolean') {
+      throw new ValidationError(
+        `Calendar ${index + 1}: ${key} must be true or false`,
+        `calendars[${index}].${key}`,
+        value
+      )
+    }
+  }
+  for (const key of PROCESSING_KEYWORD_LISTS) {
+    const value = settings[key]
+    if (value === undefined || value === null) continue
+    const field = `calendars[${index}].${key}`
+    if (!Array.isArray(value)) {
+      throw new ValidationError(
+        `Calendar ${index + 1}: ${key} must be an array of strings`,
+        field,
+        value
+      )
+    }
+    if (value.length > MAX_KEYWORDS_PER_LIST) {
+      throw new ValidationError(
+        `Calendar ${index + 1}: ${key} can contain at most ${MAX_KEYWORDS_PER_LIST} keywords`,
+        field,
+        value.length
+      )
+    }
+    for (const keyword of value) {
+      if (typeof keyword !== 'string') {
+        throw new ValidationError(
+          `Calendar ${index + 1}: ${key} must be an array of strings`,
+          field,
+          keyword
+        )
+      }
+      if (keyword.length > MAX_KEYWORD_LENGTH) {
+        throw new ValidationError(
+          `Calendar ${index + 1}: keywords cannot exceed ${MAX_KEYWORD_LENGTH} characters`,
+          field,
+          keyword
+        )
+      }
+      if (CONTROL_CHAR_REGEX.test(keyword)) {
+        throw new ValidationError(
+          `Calendar ${index + 1}: keywords must not contain control characters`,
+          field,
+          keyword
+        )
+      }
+    }
+  }
+}
+
 /**
  * Validate create collection request
  */
@@ -308,6 +376,8 @@ export function validateCreateCollectionRequest(
         cal.name
       )
     }
+
+    validateSourceProcessing(cal, index)
   })
 }
 
@@ -364,6 +434,8 @@ export function validateCollectionUpdateRequest(
           cal.name
         )
       }
+
+      validateSourceProcessing(cal, index)
     })
   }
 }

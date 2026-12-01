@@ -241,6 +241,45 @@ describe('regression: feed end to end (POST → store → GET feed)', () => {
     expect(await res.text()).toBe(fixture('combined.golden.ics'))
   })
 
+  it.each(['?name=1', '?name=true'])(
+    'adds the collection name to the feed with %s',
+    async query => {
+      const { guid } = await createWorkPersonal()
+      stubFetchByUrl({
+        [WORK_URL]: fixture('work.ics'),
+        [PERSONAL_URL]: fixture('personal.ics'),
+      })
+
+      const res = await getFeed(feedRequest(guid, query), params(guid))
+      const body = await res.text()
+
+      expect(res.status).toBe(200)
+      expect(body).toBe(
+        fixture('combined.golden.ics').replace(
+          'METHOD:PUBLISH\r\n',
+          'METHOD:PUBLISH\r\nNAME:Sean - All (test)\r\nX-WR-CALNAME:Sean - All (test)\r\n'
+        )
+      )
+      expect(res.headers.get('etag')).toBe(computeICalETag(body))
+    }
+  )
+
+  it.each(['?name=0', '?name=false', '?name=', '?name=yes'])(
+    'ignores %s (golden output, never a 400)',
+    async query => {
+      const { guid } = await createWorkPersonal()
+      stubFetchByUrl({
+        [WORK_URL]: fixture('work.ics'),
+        [PERSONAL_URL]: fixture('personal.ics'),
+      })
+
+      const res = await getFeed(feedRequest(guid, query), params(guid))
+
+      expect(res.status).toBe(200)
+      expect(await res.text()).toBe(fixture('combined.golden.ics'))
+    }
+  )
+
   it('resolves a custom ID case-insensitively to the same feed', async () => {
     await createWorkPersonal({ customId: 'regression-feed' })
     stubFetchByUrl({
@@ -321,6 +360,199 @@ describe('regression: feed end to end (POST → store → GET feed)', () => {
 
     expect(res.status).toBe(200)
     expect(await res.text()).toBe(fixture('combined.golden.ics'))
+  })
+
+  describe('opt-in source settings through the API', () => {
+    const URL_BASE = 'http://localhost:3000/api/collections'
+
+    async function getSources(
+      guid: string
+    ): Promise<Record<string, unknown>[]> {
+      const res = await getCollection(
+        jsonRequest(`${URL_BASE}/${guid}`, 'GET'),
+        params(guid)
+      )
+      return ((await res.json()) as { calendars: Record<string, unknown>[] })
+        .calendars
+    }
+
+    async function put(
+      guid: string,
+      token: string,
+      body: unknown
+    ): Promise<Response> {
+      return updateCollection(
+        jsonRequest(`${URL_BASE}/${guid}`, 'PUT', body, token),
+        params(guid)
+      )
+    }
+
+    it('stores settings given on create; null/false/empty are stored as absent', async () => {
+      const { guid } = await createWorkPersonal({
+        calendars: [
+          {
+            url: WORK_URL,
+            name: 'Work',
+            tagTitle: true,
+            busyOnly: true,
+            excludeKeywords: [' Lunch ', ''],
+          },
+          {
+            url: PERSONAL_URL,
+            name: 'Personal',
+            tagTitle: false,
+            busyOnly: null,
+            includeKeywords: [],
+          },
+        ],
+      })
+
+      const [work, personal] = await getSources(guid)
+      expect(work).toMatchObject({
+        tagTitle: true,
+        busyOnly: true,
+        excludeKeywords: ['Lunch'],
+      })
+      expect(work).not.toHaveProperty('tagCategory')
+      expect(Object.keys(personal ?? {}).sort()).toEqual(
+        [
+          'color',
+          'createdAt',
+          'enabled',
+          'id',
+          'name',
+          'syncStatus',
+          'url',
+        ].sort()
+      )
+    })
+
+    it('a PUT that omits settings keeps them (matched by URL, webcal-normalised)', async () => {
+      const { guid, managementToken } = await createWorkPersonal({
+        calendars: [
+          { url: WORK_URL, name: 'Work', busyOnly: true, tagCategory: true },
+          { url: PERSONAL_URL, name: 'Personal' },
+        ],
+      })
+
+      // What today's manage UI sends: only url/name/color/enabled, reordered.
+      const res = await put(guid, managementToken, {
+        calendars: [
+          {
+            url: PERSONAL_URL,
+            name: 'Personal',
+            color: '#000000',
+            enabled: true,
+          },
+          {
+            url: 'webcal://work.example.com/work.ics',
+            name: 'Work renamed',
+            color: '#ffffff',
+            enabled: true,
+          },
+        ],
+      })
+
+      expect(res.status).toBe(200)
+      const [personal, work] = await getSources(guid)
+      expect(work).toMatchObject({
+        name: 'Work renamed',
+        busyOnly: true,
+        tagCategory: true,
+      })
+      expect(personal).not.toHaveProperty('busyOnly')
+    })
+
+    it('a PUT with null, false or [] clears a setting; other settings are kept', async () => {
+      const { guid, managementToken } = await createWorkPersonal({
+        calendars: [
+          {
+            url: WORK_URL,
+            name: 'Work',
+            busyOnly: true,
+            tagTitle: true,
+            tagCategory: true,
+            includeKeywords: ['a'],
+          },
+        ],
+      })
+
+      await put(guid, managementToken, {
+        calendars: [
+          {
+            url: WORK_URL,
+            name: 'Work',
+            busyOnly: null,
+            tagTitle: false,
+            includeKeywords: [],
+          },
+        ],
+      })
+
+      const [work] = await getSources(guid)
+      expect(work).not.toHaveProperty('busyOnly')
+      expect(work).not.toHaveProperty('tagTitle')
+      expect(work).not.toHaveProperty('includeKeywords')
+      expect(work).toHaveProperty('tagCategory', true)
+    })
+
+    it('a source whose URL changed does not inherit the old settings', async () => {
+      const { guid, managementToken } = await createWorkPersonal({
+        calendars: [{ url: WORK_URL, name: 'Work', busyOnly: true }],
+      })
+
+      await put(guid, managementToken, {
+        calendars: [{ url: PERSONAL_URL, name: 'Work' }],
+      })
+
+      const [only] = await getSources(guid)
+      expect(only).not.toHaveProperty('busyOnly')
+    })
+
+    it('serves busy-only and tagged events through the feed route', async () => {
+      const { guid } = await createWorkPersonal({
+        calendars: [
+          { url: WORK_URL, name: 'Work', busyOnly: true },
+          { url: PERSONAL_URL, name: 'Personal', tagTitle: true },
+        ],
+      })
+      stubFetchByUrl({
+        [WORK_URL]: fixture('work.ics'),
+        [PERSONAL_URL]: fixture('personal.ics'),
+      })
+
+      const res = await getFeed(feedRequest(guid), params(guid))
+      const body = await res.text()
+
+      expect(res.status).toBe(200)
+      expect(body).toContain('SUMMARY:Busy')
+      expect(body).not.toContain('Planning')
+      expect(body).not.toContain('Confidential')
+      expect(body).toContain('SUMMARY:[Personal] Doctor appointment')
+    })
+
+    it.each([
+      ['a non-boolean flag', { busyOnly: 'yes' }],
+      ['keywords that are not an array', { includeKeywords: 'lunch' }],
+      ['a non-string keyword', { excludeKeywords: [42] }],
+      ['a keyword over 100 characters', { excludeKeywords: ['x'.repeat(101)] }],
+      ['more than 20 keywords', { excludeKeywords: Array(21).fill('x') }],
+      ['a keyword with control characters', { includeKeywords: ['a\r\nb'] }],
+    ])('rejects %s with 400 on create and update', async (_, settings) => {
+      const createRes = await createCollection(
+        jsonRequest(URL_BASE, 'POST', {
+          name: 'Bad',
+          calendars: [{ url: WORK_URL, name: 'Work', ...settings }],
+        })
+      )
+      expect(createRes.status).toBe(400)
+
+      const { guid, managementToken } = await createWorkPersonal()
+      const updateRes = await put(guid, managementToken, {
+        calendars: [{ url: WORK_URL, name: 'Work', ...settings }],
+      })
+      expect(updateRes.status).toBe(400)
+    })
   })
 
   describe('source settings persistence (PUT/GET round-trip)', () => {

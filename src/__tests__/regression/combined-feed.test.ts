@@ -420,4 +420,132 @@ describe('regression: combined feed output', () => {
       expect(result.icalContent).not.toContain('truncated@x')
     })
   })
+
+  describe('opt-in source processing', () => {
+    function stubBoth(): void {
+      stubFetchByUrl({
+        [WORK_URL]: fixture('work.ics'),
+        [PERSONAL_URL]: fixture('personal.ics'),
+      })
+    }
+
+    it('settings on one source leave the other source byte-identical', async () => {
+      stubBoth()
+      const golden = await combineICalFeeds(BOTH_SOURCES)
+      stubBoth()
+      const tagged = await combineICalFeeds([
+        source(WORK_URL, 'Work', { tagTitle: true, busyOnly: true }),
+        source(PERSONAL_URL, 'Personal', { id: 2 }),
+      ])
+
+      const personalOnly = (ics: string): string[] =>
+        eventBlocks(ics).filter(e => e.includes('personal.example'))
+      expect(personalOnly(tagged.icalContent)).toEqual(
+        personalOnly(golden.icalContent)
+      )
+      expect(tagged.icalContent).toContain('SUMMARY:[Work] Busy')
+      expect(tagged.icalContent).not.toContain('Planning')
+    })
+
+    it('explicitly false/empty settings produce the golden output', async () => {
+      stubBoth()
+      const result = await combineICalFeeds([
+        source(WORK_URL, 'Work', {
+          tagTitle: false,
+          tagCategory: false,
+          busyOnly: false,
+          includeKeywords: [],
+          excludeKeywords: [' '],
+        }),
+        source(PERSONAL_URL, 'Personal', { id: 2 }),
+      ])
+      expect(result.icalContent).toBe(fixture('combined.golden.ics'))
+    })
+
+    it('filters run before cross-source dedup: an excluded copy lets the other source win', async () => {
+      stubBoth()
+      const result = await combineICalFeeds([
+        source(WORK_URL, 'Work', { excludeKeywords: ['team dinner'] }),
+        source(PERSONAL_URL, 'Personal', { id: 2 }),
+      ])
+
+      expect(result.icalContent).toContain(
+        'SUMMARY:Team dinner (personal copy)'
+      )
+      expect(result.icalContent).not.toContain('(work copy)')
+      expect(result.warnings).not.toContain('Removed 1 duplicate events')
+    })
+
+    it('a busy-only source still wins dedup and hides the other copy details', async () => {
+      stubBoth()
+      const result = await combineICalFeeds([
+        source(WORK_URL, 'Work', { busyOnly: true }),
+        source(PERSONAL_URL, 'Personal', { id: 2 }),
+      ])
+      const dinner = eventBlocks(result.icalContent).filter(e =>
+        e.includes('UID:shared-dinner@example.org')
+      )
+      expect(dinner).toHaveLength(1)
+      expect(dinner[0]).toContain('SUMMARY:Busy')
+    })
+
+    it('include filter keeps the recurring series and its override together', async () => {
+      stubFetchByUrl({ [WORK_URL]: fixture('work.ics') })
+      const result = await combineICalFeeds([
+        source(WORK_URL, 'Work', { includeKeywords: ['1:1 with manager'] }),
+      ])
+      expect(result.eventsCount).toBe(2)
+    })
+
+    it('still warns about an empty source based on what it served, not what was filtered', async () => {
+      stubFetchByUrl({ [WORK_URL]: fixture('work.ics') })
+      const result = await combineICalFeeds([
+        source(WORK_URL, 'Work', { includeKeywords: ['no such thing'] }),
+      ])
+      expect(result.status).toBe('ok')
+      expect(result.eventsCount).toBe(0)
+      expect(result.warnings).toEqual([])
+    })
+  })
+
+  describe('opt-in calendar name header', () => {
+    it('adds NAME and X-WR-CALNAME after the fixed header when a name is given', async () => {
+      stubFetchByUrl({
+        [WORK_URL]: fixture('work.ics'),
+        [PERSONAL_URL]: fixture('personal.ics'),
+      })
+      const result = await combineICalFeeds(BOTH_SOURCES, 15000, undefined, {
+        calendarName: 'Sean - All',
+      })
+      const golden = fixture('combined.golden.ics')
+      expect(result.icalContent).toBe(
+        golden.replace(
+          'METHOD:PUBLISH\r\n',
+          'METHOD:PUBLISH\r\nNAME:Sean - All\r\nX-WR-CALNAME:Sean - All\r\n'
+        )
+      )
+    })
+
+    it('escapes the name as iCal TEXT', async () => {
+      stubFetchByUrl({ [WORK_URL]: fixture('work.ics') })
+      const { icalContent } = await combineICalFeeds(
+        [source(WORK_URL, 'Work')],
+        15000,
+        undefined,
+        { calendarName: 'Home, Work; Kids' }
+      )
+      expect(icalContent).toContain('X-WR-CALNAME:Home\\, Work\\; Kids\r\n')
+    })
+
+    it('an empty or absent name leaves the golden output unchanged', async () => {
+      stubFetchByUrl({
+        [WORK_URL]: fixture('work.ics'),
+        [PERSONAL_URL]: fixture('personal.ics'),
+      })
+      const result = await combineICalFeeds(BOTH_SOURCES, 15000, undefined, {
+        calendarName: '  ',
+      })
+      expect(result.icalContent).toBe(fixture('combined.golden.ics'))
+    })
+  })
 })
