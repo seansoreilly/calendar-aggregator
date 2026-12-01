@@ -148,7 +148,9 @@ export function CalendarSourceRow({
                   Busy only
                   <span className={HINT_CLASS}>
                     Show times as &ldquo;Busy&rdquo; and hide titles, locations,
-                    descriptions, attendees and reminders.
+                    descriptions, attendees and reminders in this feed. Anyone
+                    with the feed link can still look up this calendar&rsquo;s
+                    own URL, so this is not a way to keep it private from them.
                   </span>
                 </span>
               </label>

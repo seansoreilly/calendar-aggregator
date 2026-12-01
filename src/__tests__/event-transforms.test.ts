@@ -234,6 +234,44 @@ describe('applySourceProcessing', () => {
       expect(out).not.toContain('leak')
     })
 
+    it.each([
+      [
+        'an unclosed VALARM',
+        [
+          'UID:a@x',
+          'SUMMARY:secret',
+          'BEGIN:VALARM',
+          'DESCRIPTION:alarm secret',
+        ],
+      ],
+      ['a stray END at depth 1', ['UID:a@x', 'END:VALARM', 'SUMMARY:secret']],
+      [
+        'a nested component left open with tagging',
+        ['UID:a@x', 'BEGIN:X-THING', 'X-PROP:secret'],
+      ],
+    ])('always closes the event when it contains %s', (_, body) => {
+      const [out] = run([ev(body)], {
+        busyOnly: true,
+        tagCategory: true,
+      })
+      expect(out?.startsWith('BEGIN:VEVENT\r\nUID:a@x')).toBe(true)
+      expect(
+        out?.endsWith('SUMMARY:Busy\r\nCATEGORIES:Work\r\nEND:VEVENT')
+      ).toBe(true)
+      expect(out?.match(/END:VEVENT/g)).toHaveLength(1)
+      expect(out).not.toContain('secret')
+    })
+
+    it('always closes the event for non-busy rewrites too', () => {
+      const [out] = run(
+        [ev(['UID:a@x', 'SUMMARY:Hi', 'BEGIN:VALARM', 'TRIGGER:-PT5M'])],
+        { tagTitle: true }
+      )
+      expect(out?.endsWith('END:VEVENT')).toBe(true)
+      expect(out).toContain('SUMMARY:[Work] Hi')
+      expect(out?.match(/END:VEVENT/g)).toHaveLength(1)
+    })
+
     it('handles lowercase property names', () => {
       const [out] = run(
         [ev(['uid:a@x', 'dtstart:20261201T000000Z', 'summary:secret'])],

@@ -132,21 +132,65 @@ function componentMarker(text: string): 'begin' | 'end' | null {
   return null
 }
 
+interface EventShape {
+  open: LogicalLine | undefined
+  /** Lines between the event's own BEGIN and END. */
+  body: LogicalLine[]
+  close: LogicalLine | undefined
+}
+
+/**
+ * Split an event block into its own BEGIN line, body and END line. Blocks come
+ * from `extractComponentBlocks`, so the first line is BEGIN:VEVENT and the last
+ * is END:VEVENT; the last line is taken as the close regardless of nesting, so
+ * a malformed nested component can never swallow the event's END.
+ */
+function eventShape(lines: LogicalLine[]): EventShape {
+  const last = lines[lines.length - 1]
+  const closes =
+    lines.length > 1 &&
+    last !== undefined &&
+    componentMarker(last.text) === 'end'
+  return {
+    open: lines[0],
+    body: lines.slice(1, closes ? -1 : undefined),
+    close: closes ? last : undefined,
+  }
+}
+
+/**
+ * Walk body lines with nesting depth (1 = the event's own properties). Depth
+ * never drops below 1, so a stray END cannot end the event early.
+ */
+function walkBody(
+  body: LogicalLine[],
+  visit: (line: LogicalLine, depth: number, isMarker: boolean) => void
+): void {
+  let depth = 1
+  for (const line of body) {
+    const marker = componentMarker(line.text)
+    if (marker === 'begin') {
+      depth++
+      visit(line, depth, true)
+    } else if (marker === 'end') {
+      visit(line, depth, true)
+      if (depth > 1) depth--
+    } else {
+      visit(line, depth, false)
+    }
+  }
+}
+
 /** Visit the event's own (depth-1) property lines. */
 function forEachEventProperty(
   lines: LogicalLine[],
   visit: (property: ParsedProperty, line: LogicalLine) => void
 ): void {
-  let depth = 0
-  for (const line of lines) {
-    const marker = componentMarker(line.text)
-    if (marker === 'begin') depth++
-    else if (marker === 'end') depth--
-    else if (depth === 1) {
-      const property = parseProperty(line.text)
-      if (property) visit(property, line)
-    }
-  }
+  walkBody(eventShape(lines).body, (line, depth, isMarker) => {
+    if (isMarker || depth !== 1) return
+    const property = parseProperty(line.text)
+    if (property) visit(property, line)
+  })
 }
 
 function cleanKeywords(keywords: string[] | undefined): string[] {
@@ -238,7 +282,6 @@ function rewriteEvent(
   const busy = processing.busyOnly === true
   const tagTitle = processing.tagTitle === true
   const out: string[] = []
-  let depth = 0
   let titleTagged = false
 
   const closingLines = (): string[] => {
@@ -254,40 +297,30 @@ function rewriteEvent(
     return extra.map(foldLine)
   }
 
-  for (const line of lines) {
-    const marker = componentMarker(line.text)
-    if (marker === 'begin') {
-      depth++
-      if (depth === 1 || !busy) out.push(...line.raw)
-      continue
-    }
-    if (marker === 'end') {
-      depth--
-      if (depth === 0) {
-        out.push(...closingLines(), ...line.raw)
-      } else if (!busy) {
-        out.push(...line.raw)
-      }
-      continue
-    }
-    if (depth !== 1) {
-      if (!busy) out.push(...line.raw)
-      continue
-    }
+  const { open, body, close } = eventShape(lines)
+  if (open) out.push(...open.raw)
 
+  walkBody(body, (line, depth, isMarker) => {
+    // Nested components (VALARM etc.) and their markers, and any stray END at
+    // depth 1: kept verbatim, or dropped entirely in busy mode.
+    if (isMarker || depth !== 1) {
+      if (!busy) out.push(...line.raw)
+      return
+    }
     const property = parseProperty(line.text)
     if (busy) {
       if (property && BUSY_ALLOWLIST.has(property.name)) out.push(...line.raw)
-      continue
+      return
     }
     if (tagTitle && !titleTagged && property?.name === 'SUMMARY') {
       titleTagged = true
       out.push(foldLine(`${property.head}:[${escapedName}] ${property.value}`))
-      continue
+      return
     }
     out.push(...line.raw)
-  }
+  })
 
+  out.push(...closingLines(), ...(close ? close.raw : ['END:VEVENT']))
   return out.join(CRLF)
 }
 

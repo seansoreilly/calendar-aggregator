@@ -8,14 +8,14 @@ Every source goes through `fetchCalendarBody` (`src/lib/calendar-fetch.ts:104`),
 
 ## Combining
 
-`combineICalFeeds` (`src/lib/ical-combiner.ts:379`) works on text, never on parsed objects:
+`combineICalFeeds` (`src/lib/ical-combiner.ts:404`) works on text, never on parsed objects:
 
 1. Fetches sources with `mapSettledWithConcurrency` (`src/lib/concurrency.ts`, at most `SOURCE_FETCH_CONCURRENCY` = 5 at a time), so one failure does not sink the feed. A collection holds at most `MAX_SOURCES_PER_COLLECTION` = 25 sources (`validation.ts`, enforced on create and update; 400 otherwise); create-time source checks use the same concurrency cap. Any rejection makes the result partial and the route returns HTTP 206.
-2. Extracts `BEGIN:VEVENT`/`END:VEVENT` and `VTIMEZONE` blocks with `extractComponentBlocks` (`:38`).
+2. Extracts `BEGIN:VEVENT`/`END:VEVENT` and `VTIMEZONE` blocks with `extractComponentBlocks` (`:61`).
    Each source's events then go through `applySourceProcessing` (`src/lib/event-transforms.ts`): opt-in keyword filters, `busyOnly` (allowlist rewrite) and title/category tagging. A source with no active setting gets the same array back, so default output is unchanged; the goldens in `src/__tests__/fixtures/regression/` enforce this.
-3. Deduplicates events by UID, first occurrence wins (`deduplicateEvents`, `:109`), and timezones by TZID (`deduplicateTimezones`, `:323`).
-4. Applies the optional date window with `filterEventsByDateRange` (`:288`) after dedup. Recurring series are kept whole (`recurringSeriesMayOverlap`, `:259`); TZID-qualified times are compared as UTC.
-5. Truncates to `MAX_TOTAL_EVENTS` (`:9`, 50,000) with a console warning.
+3. Deduplicates events by UID, first occurrence wins (`deduplicateEvents`, `:132`), and timezones by TZID (`deduplicateTimezones`, `:346`).
+4. Applies the optional date window with `filterEventsByDateRange` (`:311`) after dedup. Recurring series are kept whole (`recurringSeriesMayOverlap`, `:282`); TZID-qualified times are compared as UTC.
+5. Truncates to `MAX_TOTAL_EVENTS` (`:24`, 50,000) with a console warning.
 6. Assembles header, timezones, events, `END:VCALENDAR`.
 
 ## Response

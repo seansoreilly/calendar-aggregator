@@ -11,7 +11,7 @@ Combine multiple iCal calendar feeds into a single subscription URL. Works with 
 3. Save the management token shown after creation
 4. Subscribe to the generated URL in any calendar app
 
-When your calendar app fetches the feed, events are pulled from all sources in real time, deduplicated by UID, and returned as a single `.ics` file. Nothing is cached — only the collection metadata (name, source URLs) is stored.
+When your calendar app fetches the feed, events are pulled from all sources in real time, deduplicated by UID, and returned as a single `.ics` file. Nothing is cached — only the collection metadata (name, source URLs, and any per-source processing settings) is stored.
 
 Collections can be edited later at `/manage/{guid}` using the management token.
 
@@ -57,7 +57,7 @@ Each source can carry optional settings. They are all off by default: a source w
 }
 ```
 
-Keyword lists hold at most 20 entries of up to 100 characters. Settings apply to that source's own events before duplicates across sources are removed, and moved occurrences of a recurring series are kept or dropped together with the series. `busyOnly` is a stored setting on purpose: it cannot be switched off from the feed URL.
+Keyword lists hold at most 20 entries of up to 100 characters. Settings apply to that source's own events before duplicates across sources are removed, and moved occurrences of a recurring series are kept or dropped together with the series. `busyOnly` is a stored setting on purpose: it cannot be switched off from the feed URL. It hides detail in the combined feed only. `GET /api/collections/{guid}` needs no token and returns each source URL (and keyword lists), so anyone who has the feed link can still find and open the original calendar. Do not rely on `busyOnly` to keep a calendar private from people who have the feed link.
 
 On `PUT`, settings are matched to the existing source by URL. Omitting a setting keeps its stored value; send `null`, `false` or `[]` to clear it.
 
