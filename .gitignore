@@ -4,11 +4,11 @@
 node_modules/
 .pnp
 .pnp.js
-.yarn/cache
-.yarn/unplugged
-.yarn/build-state.yml
-.yarn/install-state.gz
+# npm is the only package manager; keep other lockfiles out
 bun.lockb
+bun.lock
+yarn.lock
+pnpm-lock.yaml
 .yarn/
 .pnp.*
 
@@ -26,7 +26,6 @@ dist/
 # TYPESCRIPT
 # ===============================================
 *.tsbuildinfo
-tsconfig.tsbuildinfo
 *.d.ts.map
 
 # ===============================================
@@ -93,14 +92,12 @@ pids
 .parcel-cache
 .cache/
 .turbo/
-.swc/
 tmp/
 temp/
 *.tmp
 *.temp
 *.orig
 .#*
-.tsbuildinfo
 
 # ===============================================
 # OS GENERATED FILES
