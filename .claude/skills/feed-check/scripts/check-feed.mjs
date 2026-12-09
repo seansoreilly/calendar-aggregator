@@ -63,21 +63,18 @@ async function main() {
   // 2. GET
   const get = await fetch(url)
   const body = await get.text()
-  if (get.status === 206) {
-    record(
-      'warn',
-      'GET status 206 (partial)',
-      header(get, 'x-calendar-warnings')
-    )
-  } else {
-    record(
-      get.status === 200,
-      `GET status ${get.status}`,
-      get.ok ? '' : body.slice(0, 200)
-    )
-  }
-  if (get.status !== 200 && get.status !== 206) {
+  record(
+    get.status === 200,
+    `GET status ${get.status}`,
+    get.status === 200 ? '' : body.slice(0, 200)
+  )
+  if (get.status !== 200) {
     return finish()
+  }
+  // Failing sources no longer change the status code; they are listed here.
+  const sourceErrors = header(get, 'x-calendar-errors')
+  if (sourceErrors) {
+    record('warn', 'source errors (X-Calendar-Errors)', sourceErrors)
   }
 
   record(

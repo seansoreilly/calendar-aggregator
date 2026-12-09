@@ -10,12 +10,56 @@ const CALENDAR_CONTENT_TYPE = 'text/calendar; charset=utf-8'
 const CALENDAR_CACHE_CONTROL = 'public, max-age=300'
 
 /**
+ * Reduce iCal content to the parts that matter for "has this feed changed?":
+ * drop DTSTAMP properties (and their folded continuation lines), which
+ * upstream sources such as Google stamp with the export time on every fetch,
+ * and sort the top-level component blocks (VEVENT, VTIMEZONE, ...) so source
+ * ordering that varies between fetches does not change the result.
+ */
+function normalizeICalForETag(icalContent: string): string {
+  const lines = icalContent.split(/\r?\n/)
+  const calendarLines: string[] = []
+  const components: string[] = []
+  let block: string[] = []
+  let depth = 0
+  let droppingDtstamp = false
+
+  for (const line of lines) {
+    const isContinuation = line.startsWith(' ') || line.startsWith('\t')
+    if (isContinuation && droppingDtstamp) continue
+    droppingDtstamp = false
+    if (/^DTSTAMP[;:]/i.test(line)) {
+      droppingDtstamp = true
+      continue
+    }
+
+    if (/^BEGIN:/i.test(line)) depth++
+    // depth 1 is the VCALENDAR wrapper; anything deeper belongs to a component.
+    if (depth >= 2) block.push(line)
+    else calendarLines.push(line)
+    if (/^END:/i.test(line)) {
+      depth--
+      if (depth === 1 && block.length > 0) {
+        components.push(block.join('\r\n'))
+        block = []
+      }
+    }
+  }
+
+  components.sort()
+  return [...calendarLines, ...components].join('\r\n')
+}
+
+/**
  * Compute a strong ETag (RFC 7232) for iCal content: a quoted sha-256 hex
- * digest of the body. Deterministic for identical output, so a client can send
- * it back via If-None-Match to skip re-downloading unchanged feeds.
+ * digest of the normalised body (see `normalizeICalForETag`). Stable across
+ * fetches whose only differences are DTSTAMPs or component order, so a client
+ * can send it back via If-None-Match and get a 304.
  */
 export function computeICalETag(icalContent: string): string {
-  const hash = createHash('sha256').update(icalContent, 'utf8').digest('hex')
+  const hash = createHash('sha256')
+    .update(normalizeICalForETag(icalContent), 'utf8')
+    .digest('hex')
   return `"${hash}"`
 }
 const MIN_TIMEOUT_MS = 1000
@@ -204,14 +248,24 @@ export function parseCalendarDateRange(
   return range
 }
 
+/**
+ * The feed response. Always HTTP 200, even when some or all sources failed:
+ * calendar clients treat non-200 as a broken subscription, so failures are
+ * reported in the X-Calendar-Errors header instead of the status code.
+ */
 export function createCalendarSuccessResponse(
   collection: CalendarCollection,
   combineResult: Pick<
     CombineResult,
-    'icalContent' | 'eventsCount' | 'calendarsProcessed' | 'warnings'
+    'icalContent' | 'eventsCount' | 'calendarsProcessed' | 'warnings' | 'errors'
   >
 ): NextResponse {
   const headers = buildCalendarHeaders(collection, combineResult)
+  if (combineResult.errors.length > 0) {
+    headers['X-Calendar-Errors'] = sanitizeHeaderValue(
+      JSON.stringify(combineResult.errors)
+    )
+  }
   headers['ETag'] = computeICalETag(combineResult.icalContent)
 
   return new NextResponse(combineResult.icalContent, {
@@ -220,26 +274,9 @@ export function createCalendarSuccessResponse(
   })
 }
 
-export function createCalendarPartialResponse(
-  collection: CalendarCollection,
-  combineResult: Pick<
-    CombineResult,
-    'icalContent' | 'eventsCount' | 'calendarsProcessed' | 'warnings' | 'errors'
-  >
-): NextResponse {
-  const headers = buildCalendarHeaders(collection, combineResult)
-  headers['X-Calendar-Errors'] = JSON.stringify(combineResult.errors)
-  headers['ETag'] = computeICalETag(combineResult.icalContent)
-
-  return new NextResponse(combineResult.icalContent, {
-    status: 206,
-    headers,
-  })
-}
-
 /**
  * 304 Not Modified for a matched If-None-Match. Empty body; echoes the same
- * ETag and Cache-Control the 200/206 would have carried so the client keeps
+ * ETag and Cache-Control the 200 would have carried so the client keeps
  * its cached copy valid.
  *
  * Note: the upstream sources are still fetched and combined server-side to

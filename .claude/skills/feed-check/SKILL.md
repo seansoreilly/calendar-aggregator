@@ -1,6 +1,6 @@
 ---
 name: feed-check
-description: Smoke-test a calendar collection's combined iCal feed (HEAD, GET, ETag/304, header and body sanity) against a local dev server or production. Use when the user asks to check, verify, or debug a feed URL, an /api/calendar/<guid> endpoint, a collection's .ics output, partial (206) feeds, or ETag/304 caching behaviour.
+description: Smoke-test a calendar collection's combined iCal feed (HEAD, GET, ETag/304, header and body sanity) against a local dev server or production. Use when the user asks to check, verify, or debug a feed URL, an /api/calendar/<guid> endpoint, a collection's .ics output, failing sources (X-Calendar-Errors), or ETag/304 caching behaviour.
 ---
 
 # Feed Check
@@ -27,8 +27,8 @@ summary, so it is safe to run repeatedly and easy to grep.
 ## What it checks
 
 1. `HEAD` returns 200 with `text/calendar` and the `X-Calendar-*` metadata headers.
-2. `GET` returns 200 (all sources OK) or 206 (partial, some sources failed). 206 is reported
-   as a warning, not a failure, and the `X-Calendar-Warnings` header is printed.
+2. `GET` returns 200. The feed returns 200 even when sources fail; if `X-Calendar-Errors` is
+   present it is reported as a warning (not a failure) and printed.
 3. Body starts with `BEGIN:VCALENDAR` and ends with `END:VCALENDAR`.
 4. `VEVENT` block count in the body matches the `X-Calendar-Events-Count` header.
 5. A second `GET` with `If-None-Match: <etag>` returns 304 with an empty body.
@@ -40,8 +40,9 @@ summary, so it is safe to run repeatedly and easy to grep.
 2. Run the script. Restate the summary line and any failing check in your reply.
 3. Map failures to code, not guesses:
    - 404 → collection lookup; see `src/lib/supabase.ts` and the RLS notes in `CLAUDE.md`.
-   - 503 → every source failed; see `combineICalFeeds` in `src/lib/ical-combiner.ts`.
-   - 206 → inspect `X-Calendar-Warnings` for the failing source URL.
+   - 503 → the database query failed (`DatabaseOperationError`); see `src/lib/supabase.ts`.
+   - `X-Calendar-Errors` warning → names the failing source; 0 events with errors means every
+     source failed (see `combineICalFeeds` in `src/lib/ical-combiner.ts`).
    - Event-count mismatch or missing `END:VCALENDAR` → assembly in `src/lib/ical-combiner.ts`.
    - No 304 → ETag handling in `src/app/api/calendar/[guid]/route.ts` and
      `computeICalETag` in `src/lib/calendar-response.ts`.

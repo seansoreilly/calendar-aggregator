@@ -326,7 +326,7 @@ describe('GET /api/calendar/[guid]', () => {
       expect(etag?.startsWith('W/')).toBe(false)
     })
 
-    it('sets an ETag on 206 partial responses', async () => {
+    it('sets an ETag on partial responses', async () => {
       mockFind.mockResolvedValue(BASE_COLLECTION)
       mockCombine.mockResolvedValue(
         makeCombineResult({
@@ -339,7 +339,7 @@ describe('GET /api/calendar/[guid]', () => {
       const { request, params } = makeRequest('test-collection')
       const response = await GET(request, { params })
 
-      expect(response.status).toBe(206)
+      expect(response.status).toBe(200)
       expect(response.headers.get('ETag')).toBe(computeICalETag(MOCK_ICAL))
     })
 
@@ -375,7 +375,7 @@ describe('GET /api/calendar/[guid]', () => {
   })
 
   describe('partial and total failure', () => {
-    it('returns 206 with partial content when some calendars fail', async () => {
+    it('returns 200 with partial content when some calendars fail', async () => {
       mockFind.mockResolvedValue(BASE_COLLECTION)
       mockCombine.mockResolvedValue(
         makeCombineResult({
@@ -388,19 +388,20 @@ describe('GET /api/calendar/[guid]', () => {
       const { request, params } = makeRequest('test-collection')
       const response = await GET(request, { params })
 
-      expect(response.status).toBe(206)
+      expect(response.status).toBe(200)
       expect(response.headers.get('Content-Type')).toContain('text/calendar')
       const errors = response.headers.get('X-Calendar-Errors')
       expect(JSON.parse(errors ?? '')).toHaveLength(1)
     })
 
-    it('returns 503 when all calendars fail to fetch', async () => {
+    it('returns 200 with an empty calendar when all calendars fail to fetch', async () => {
+      const EMPTY_ICAL = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR'
       mockFind.mockResolvedValue(BASE_COLLECTION)
       mockCombine.mockResolvedValue(
         makeCombineResult({
           success: false,
           status: 'failed',
-          icalContent: '',
+          icalContent: EMPTY_ICAL,
           eventsCount: 0,
           calendarsProcessed: 0,
           errors: ['Failed to fetch calendar "Source 1": Network error'],
@@ -410,10 +411,23 @@ describe('GET /api/calendar/[guid]', () => {
       const { request, params } = makeRequest('test-collection')
       const response = await GET(request, { params })
 
-      expect(response.status).toBe(503)
-      const body = await response.json()
-      expect(body.error).toContain('unavailable')
-      expect(body.details).toBeUndefined()
+      expect(response.status).toBe(200)
+      expect(response.headers.get('Content-Type')).toContain('text/calendar')
+      expect(response.headers.get('X-Calendar-Events-Count')).toBe('0')
+      const errors = response.headers.get('X-Calendar-Errors')
+      expect(JSON.parse(errors ?? '')).toHaveLength(1)
+      expect(await response.text()).toBe(EMPTY_ICAL)
+    })
+
+    it('omits X-Calendar-Errors when every source succeeds', async () => {
+      mockFind.mockResolvedValue(BASE_COLLECTION)
+      mockCombine.mockResolvedValue(makeCombineResult())
+
+      const { request, params } = makeRequest('test-collection')
+      const response = await GET(request, { params })
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('X-Calendar-Errors')).toBeNull()
     })
   })
 })

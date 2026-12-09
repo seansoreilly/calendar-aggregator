@@ -238,6 +238,60 @@ describe('computeICalETag', () => {
   it('differs for different content', () => {
     expect(computeICalETag(ICAL)).not.toBe(computeICalETag(ICAL + '\r\n'))
   })
+
+  const event = (uid: string, dtstamp: string, summary = 'Meeting'): string =>
+    [
+      'BEGIN:VEVENT',
+      `DTSTART:20261216T044500Z`,
+      `DTSTAMP:${dtstamp}`,
+      `UID:${uid}`,
+      `SUMMARY:${summary}`,
+      'END:VEVENT',
+    ].join('\r\n')
+  const calendar = (...blocks: string[]): string =>
+    ['BEGIN:VCALENDAR', 'VERSION:2.0', ...blocks, 'END:VCALENDAR'].join('\r\n')
+
+  it('ignores DTSTAMP changes (upstream export time)', () => {
+    const a = calendar(
+      event('a', '20261209T063430Z'),
+      event('b', '20261209T063430Z')
+    )
+    const b = calendar(
+      event('a', '20261209T063431Z'),
+      event('b', '20261209T070000Z')
+    )
+    expect(computeICalETag(a)).toBe(computeICalETag(b))
+  })
+
+  it('ignores folded DTSTAMP continuation lines', () => {
+    const folded = calendar(
+      event('a', '20261209T063430Z').replace(
+        'DTSTAMP:20261209T063430Z',
+        'DTSTAMP:2026120\r\n 9T063430Z'
+      )
+    )
+    expect(computeICalETag(folded)).toBe(
+      computeICalETag(calendar(event('a', '20261209T999999Z')))
+    )
+  })
+
+  it('ignores the order of events between fetches', () => {
+    const a = calendar(event('a', 'X'), event('b', 'X'))
+    const b = calendar(event('b', 'Y'), event('a', 'Y'))
+    expect(computeICalETag(a)).toBe(computeICalETag(b))
+  })
+
+  it('changes when an event changes', () => {
+    const a = calendar(event('a', 'X'), event('b', 'X'))
+    const b = calendar(event('a', 'X'), event('b', 'X', 'Moved meeting'))
+    expect(computeICalETag(a)).not.toBe(computeICalETag(b))
+  })
+
+  it('changes when an event is added or removed', () => {
+    const a = calendar(event('a', 'X'))
+    const b = calendar(event('a', 'X'), event('b', 'X'))
+    expect(computeICalETag(a)).not.toBe(computeICalETag(b))
+  })
 })
 
 describe('createCalendarNotModifiedResponse', () => {
