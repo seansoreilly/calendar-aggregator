@@ -9,12 +9,17 @@ Read this before touching PUT/DELETE on collections, the manage UI, or the limit
 - Stored as `sha256:<hex>` (`hashManagementToken`, `collection-auth.ts`, applied in `saveCollectionToDatabase`); older rows still hold the raw token and are accepted by `authorizeMutation`. Never log or return the stored value.
 - Returned **once**, in the `POST /api/collections` response. GET responses strip it with `stripManagementToken` (`src/lib/collection-service.ts:126`).
 - PUT and DELETE on `/api/collections/[guid]` call `authorizeMutation` (`src/lib/collection-auth.ts:51`) with the `Authorization: Bearer <token>` header. Comparison is constant-time.
-- **Legacy rows** with a null token (created before migration 004) are immutable via the API: `authorizeMutation` throws `ForbiddenError` (403). Backfill a token in the DB to make one editable again; the `seansoreilly` collection is one of these.
+- **Legacy rows** with a null token (created before migration 004) are immutable via the API: `authorizeMutation` throws `ForbiddenError` (403). Backfill a token in the DB to make one editable again (`seansoreilly` has been backfilled).
+
+## Source URL masking
+
+Source URLs often embed secrets (Google `private-<key>`, signed query strings), so `GET /api/collections/[guid]` masks them unless the request carries the token (`hasValidManagementToken`, `src/lib/collection-auth.ts:48`). `maskSourceUrl` (`src/lib/source-mask.ts:27`) keeps scheme, host and a calendar-looking file name, e.g. `https://calendar.google.com/…/basic.ics`; the response sets `urlsMasked`. On PUT, `resolveMaskedSourceUrls` (`:58`) swaps each unchanged masked URL back to the stored original (same position first, each stored source used once) and returns 400 for a masked URL that matches nothing, so a client that round-trips a tokenless GET never overwrites real URLs. Legacy tokenless rows are always masked.
+
 - Failures raise `UnauthorizedError` (`src/lib/errors.ts:49`), which becomes HTTP 401.
 
 ## Manage UI
 
-`src/app/manage/[guid]/page.tsx` renders `src/components/manage-collection-form.tsx`. The form caches the token in `localStorage` under the key built at `manage-collection-form.tsx:46` (`calendar-aggregator:token:<guid>`); the create form writes the same key at `create-collection-form.tsx:18` right after creation.
+`src/app/manage/[guid]/page.tsx` renders `src/components/manage-collection-form.tsx`. The form caches the token in `localStorage` (`tokenStorageKey` in `src/lib/collection-form.ts`, key `calendar-aggregator:token:<guid>`); the create form writes the same key right after creation. On load the form sends the cached token as a bearer header so the owner sees full source URLs, and shows a notice when the response has `urlsMasked: true`.
 
 ## Rate limiting
 
