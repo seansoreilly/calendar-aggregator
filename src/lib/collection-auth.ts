@@ -41,6 +41,20 @@ function tokensMatch(provided: string, expected: string): boolean {
 }
 
 /**
+ * Whether the request presents this collection's management token. Used on
+ * read paths to decide between full and masked source URLs; never throws.
+ * Collections without a stored token never match.
+ */
+export function hasValidManagementToken(
+  collection: CalendarCollection,
+  authorizationHeader: string | null
+): boolean {
+  const expected = collection.managementToken
+  const provided = extractBearerToken(authorizationHeader)
+  return Boolean(expected && provided && tokensMatch(provided, expected))
+}
+
+/**
  * Authorize a mutation against a stored collection.
  *
  * - If the collection has NO stored token (legacy/null): deny with
