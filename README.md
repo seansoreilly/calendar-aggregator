@@ -45,6 +45,8 @@ Feed URLs are not authenticated: anyone who has the URL can read the combined fe
 
 Editing or deleting a collection is a separate matter and does require the management token returned once at creation.
 
+Source calendar URLs are more sensitive than the feed: they often contain secret keys (for example Google's `private-…` address) that give lasting access to the whole calendar. `GET /api/collections/{guid}` therefore returns them masked, e.g. `https://calendar.google.com/…/basic.ics`, unless the request includes the management token as `Authorization: Bearer <token>`. The response's `urlsMasked` field says which you received. Sending a masked URL back unchanged in a `PUT` keeps the saved URL.
+
 ### Get the combined feed
 
 ```
@@ -104,15 +106,19 @@ curl -X PUT https://www.calendar-aggregator.online/api/collections/{guid} \
 
 `PUT` and `DELETE` require the collection's management token as a bearer token. Collections created before tokens were introduced have no token and return `403` until one is assigned. A web UI for editing lives at `/manage/{guid}`.
 
+### Rate limits
+
+Requests are rate limited per IP (best-effort, in-memory per serverless instance): 10 collection creates per minute and 60 feed reads per minute by default. Denied requests receive `429` with a `Retry-After` header. Override the limits with `RATE_LIMIT_CREATE_PER_MIN` and `RATE_LIMIT_FEED_PER_MIN`.
+
 ### Other endpoints
 
-| Method   | Path                      | Description                           |
-| -------- | ------------------------- | ------------------------------------- |
-| `GET`    | `/api/collections/{guid}` | Get a collection                      |
-| `PUT`    | `/api/collections/{guid}` | Update a collection                   |
-| `DELETE` | `/api/collections/{guid}` | Delete a collection                   |
-| `HEAD`   | `/api/calendar/{guid}`    | Check feed exists without downloading |
-| `GET`    | `/api/health`             | Service health check                  |
+| Method   | Path                      | Description                                             |
+| -------- | ------------------------- | ------------------------------------------------------- |
+| `GET`    | `/api/collections/{guid}` | Get a collection (source URLs masked without the token) |
+| `PUT`    | `/api/collections/{guid}` | Update a collection                                     |
+| `DELETE` | `/api/collections/{guid}` | Delete a collection                                     |
+| `HEAD`   | `/api/calendar/{guid}`    | Check feed exists without downloading                   |
+| `GET`    | `/api/health`             | Service health check                                    |
 
 ## Development
 

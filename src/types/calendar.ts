@@ -88,7 +88,11 @@ export interface UpdateCollectionRequest {
 export type PublicCollectionResponse = Omit<
   CalendarCollection,
   'managementToken'
->
+> & {
+  // GET only: true when source URLs are masked because the request carried
+  // no valid management token (see src/lib/source-mask.ts).
+  urlsMasked?: boolean
+}
 
 // Error body shape returned by the collections API on non-2xx responses.
 export interface ApiErrorBody {
