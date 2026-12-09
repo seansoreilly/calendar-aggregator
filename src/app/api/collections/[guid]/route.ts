@@ -20,11 +20,22 @@ import {
   isCalendarCollectionError,
   toCalendarCollectionError,
 } from '../../../../lib/errors'
-import { authorizeMutation } from '../../../../lib/collection-auth'
+import {
+  authorizeMutation,
+  hasValidManagementToken,
+} from '../../../../lib/collection-auth'
+import {
+  maskSources,
+  resolveMaskedSourceUrls,
+} from '../../../../lib/source-mask'
 import { stripManagementToken } from '../../../../lib/collection-service'
 
 /**
  * GET /api/collections/[guid] - Get specific collection
+ *
+ * Source URLs often embed secrets (Google private keys, signed links), so
+ * they are returned masked unless the request carries the collection's
+ * management token. `urlsMasked` tells the client which form it received.
  */
 export async function GET(
   request: NextRequest,
@@ -50,7 +61,17 @@ export async function GET(
     }
 
     // Never expose the management token on read paths.
-    return NextResponse.json(stripManagementToken(collection))
+    const publicView = stripManagementToken(collection)
+    if (
+      hasValidManagementToken(collection, request.headers.get('Authorization'))
+    ) {
+      return NextResponse.json({ ...publicView, urlsMasked: false })
+    }
+    return NextResponse.json({
+      ...publicView,
+      calendars: maskSources(publicView.calendars),
+      urlsMasked: true,
+    })
   } catch (error) {
     console.error('Error fetching collection:', error)
     const appError = toCalendarCollectionError(error, 'fetch_collection')
@@ -108,8 +129,19 @@ export async function PUT(
     if (body.name !== undefined) updates.name = body.name
     if (body.description !== undefined) updates.description = body.description
     if (body.calendars !== undefined) {
+      // A client that loaded the collection without its token holds masked
+      // URLs; an unchanged masked URL keeps the stored original.
+      let resolved: NonNullable<UpdateCollectionRequest['calendars']>
+      try {
+        resolved = resolveMaskedSourceUrls(body.calendars, existing.calendars)
+      } catch (error) {
+        if (isCalendarCollectionError(error)) {
+          return errorResponse(error)
+        }
+        throw error
+      }
       const processedCalendars: CalendarSource[] =
-        body.calendars.map(buildCalendarSource)
+        resolved.map(buildCalendarSource)
 
       updates.calendars = processedCalendars
     }

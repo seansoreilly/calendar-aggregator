@@ -54,6 +54,7 @@ export default function ManageCollectionForm({
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [urlsMasked, setUrlsMasked] = useState(false)
   const [copied, copyFeedUrl] = useCopyToClipboard()
 
   useEffect(() => {
@@ -70,7 +71,16 @@ export default function ManageCollectionForm({
     const load = async (): Promise<void> => {
       setLoadState('loading')
       try {
-        const response = await fetch(`/api/collections/${guid}`)
+        // Send the stored token (if any) so the owner sees full source URLs;
+        // without it the API returns them masked. Read localStorage directly:
+        // the token state may not be synced yet on first load.
+        const storedToken = window.localStorage.getItem(tokenStorageKey(guid))
+        const response = await fetch(
+          `/api/collections/${guid}`,
+          storedToken
+            ? { headers: { Authorization: `Bearer ${storedToken}` } }
+            : {}
+        )
         if (cancelled) return
 
         if (response.status === 404) {
@@ -89,6 +99,7 @@ export default function ManageCollectionForm({
         setName(data.name)
         setDescription(data.description || '')
         setCalendars(data.calendars.map(sourceToRow))
+        setUrlsMasked(data.urlsMasked === true)
         setLoadState('ready')
       } catch {
         if (!cancelled) setLoadState('error')
@@ -180,6 +191,7 @@ export default function ManageCollectionForm({
       setName(data.name)
       setDescription(data.description || '')
       setCalendars(data.calendars.map(sourceToRow))
+      setUrlsMasked(false)
       setSuccessMessage('Changes saved.')
     } catch (err: unknown) {
       const message =
@@ -383,6 +395,14 @@ export default function ManageCollectionForm({
               <Plus className="h-4 w-4" aria-hidden="true" /> Add source
             </button>
           </div>
+
+          {urlsMasked && (
+            <p className="mt-3 text-sm text-graphite">
+              Source links are partly hidden (…) because no management token was
+              provided. Saving keeps the hidden links unchanged; enter your
+              token and save to see them in full.
+            </p>
+          )}
 
           <div className="divide-y divide-rule">
             {calendars.map((cal, index) => (
