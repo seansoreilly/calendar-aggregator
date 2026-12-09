@@ -104,7 +104,8 @@ export async function GET(
       const combineResult = await combineICalFeeds(
         collection.calendars,
         timeoutMs,
-        dateRange
+        dateRange,
+        collection.name
       )
 
       // Any number of failed sources (even all of them) still serves HTTP 200:

@@ -55,7 +55,7 @@ Returns `text/calendar`. Subscribe to this URL in any calendar app.
 
 Optional query parameters:
 
-- `timeout=5000` — per-source fetch timeout in milliseconds (1000–30000, default 15000)
+- `timeout=5000` — per-source fetch timeout in milliseconds (1000–30000, default 5000)
 - `start=YYYY-MM-DD` / `end=YYYY-MM-DD` — only include events overlapping this inclusive date range (UTC days)
 - `past=<n><d|w|m|y>` / `future=<n><d|w|m|y>` — rolling window relative to the request time, e.g. `past=2w` drops events that ended more than two weeks ago, `future=3m` drops events starting more than three months ahead
 

@@ -250,15 +250,26 @@ describe('GET /api/calendar/[guid]', () => {
       mockCombine.mockResolvedValue(makeCombineResult())
 
       const { request, params } = makeRequest('test-collection', {
-        timeout: '5000',
+        timeout: '8000',
       })
       await GET(request, { params })
 
       expect(mockCombine).toHaveBeenCalledWith(
         BASE_COLLECTION.calendars,
-        5000,
-        undefined
+        8000,
+        undefined,
+        BASE_COLLECTION.name
       )
+    })
+
+    it('defaults the per-source timeout to 5000ms', async () => {
+      mockFind.mockResolvedValue(BASE_COLLECTION)
+      mockCombine.mockResolvedValue(makeCombineResult())
+
+      const { request, params } = makeRequest('test-collection')
+      await GET(request, { params })
+
+      expect(mockCombine.mock.calls[0]?.[1]).toBe(5000)
     })
 
     it('passes a parsed date range to combineICalFeeds', async () => {
@@ -274,11 +285,12 @@ describe('GET /api/calendar/[guid]', () => {
       expect(response.status).toBe(200)
       expect(mockCombine).toHaveBeenCalledWith(
         BASE_COLLECTION.calendars,
-        15000,
+        5000,
         {
           lower: new Date('2024-06-01T00:00:00.000Z'),
           upper: new Date('2024-07-01T00:00:00.000Z'),
-        }
+        },
+        BASE_COLLECTION.name
       )
     })
 
