@@ -17,7 +17,7 @@ function isValidUrl(urlString: string): boolean {
  * Normalizes a calendar URL (converts webcal:// to https://)
  */
 export function normalizeCalendarUrl(urlString: string): string {
-  return urlString.replace(/^webcal:\/\//, 'https://')
+  return urlString.trim().replace(/^webcal:\/\//i, 'https://')
 }
 
 /**

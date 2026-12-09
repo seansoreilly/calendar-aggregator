@@ -205,8 +205,10 @@ export async function HEAD(
 
       return createCalendarHeadResponse(collection)
     } catch (error) {
+      // Same status the GET would give: 400 for a bad id, 503 when the
+      // database is unavailable.
       if (isCalendarCollectionError(error)) {
-        return new NextResponse(null, { status: 400 })
+        return new NextResponse(null, { status: error.statusCode })
       }
       throw error
     }

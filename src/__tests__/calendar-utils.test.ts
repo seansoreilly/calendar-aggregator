@@ -13,6 +13,17 @@ describe('normalizeCalendarUrl', () => {
     )
   })
 
+  // Validation accepts any case (URL lowercases the scheme), so an uppercase
+  // scheme saved via PUT must not be stored unfetchable.
+  it('converts the webcal scheme case-insensitively', () => {
+    expect(normalizeCalendarUrl('WEBCAL://example.com/cal.ics')).toBe(
+      'https://example.com/cal.ics'
+    )
+    expect(normalizeCalendarUrl(' Webcal://example.com/cal.ics')).toBe(
+      'https://example.com/cal.ics'
+    )
+  })
+
   it('leaves http URLs untouched', () => {
     expect(normalizeCalendarUrl('http://example.com/cal.ics')).toBe(
       'http://example.com/cal.ics'

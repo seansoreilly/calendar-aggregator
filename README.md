@@ -92,7 +92,7 @@ Response behaviour:
 - Responses carry a strong `ETag`; conditional requests with `If-None-Match` get `304 Not Modified`. The ETag ignores `DTSTAMP` values and event order, so it only changes when the events do
 - The feed always returns `200 OK`, even if some or all source calendars fail: it is served from the working sources (an empty calendar if none work), and the failures are listed in the `X-Calendar-Errors` header
 - Responses are cacheable for 5 minutes (`Cache-Control: public, max-age=300`)
-- Diagnostic headers: `X-Calendar-Events-Count`, `X-Calendar-Sources-Processed`, `X-Calendar-Sources-Total`, `X-Calendar-Warnings` (e.g. duplicates removed) and `X-Calendar-Errors` (sources that failed)
+- Diagnostic headers: `X-Calendar-Events-Count`, `X-Calendar-Sources-Processed`, `X-Calendar-Sources-Total`, `X-Calendar-Warnings` (e.g. duplicates removed) and `X-Calendar-Errors` (sources that failed). The last two are JSON arrays with non-ASCII characters escaped as `\uXXXX`; `HEAD` returns `X-Collection-Name` and `X-Collection-Description` percent-encoded (decode with `decodeURIComponent`)
 - A collection may contain at most 25 source calendars (create/update return `400` beyond that); sources are fetched at most 5 at a time
 
 ### Update or delete a collection

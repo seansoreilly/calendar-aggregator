@@ -9,6 +9,7 @@ import {
 import {
   calendarFeedLimiter,
   collectionCreateLimiter,
+  collectionReadLimiter,
 } from '../../lib/rate-limit'
 
 // Mock the calendar validation function
@@ -62,6 +63,27 @@ describe('Calendar Collections CRUD Operations', () => {
     // trip the per-IP window (all requests share the 'unknown' key here).
     collectionCreateLimiter.reset()
     calendarFeedLimiter.reset()
+    collectionReadLimiter.reset()
+  })
+
+  describe('GET rate limiting', () => {
+    // Collection reads hit the database and confirm whether an id exists, so
+    // they are throttled like the feed (otherwise custom ids can be
+    // enumerated without limit).
+    it('returns 429 once a client exceeds the read limit', async () => {
+      const params = Promise.resolve({ guid: 'no-such-collection' })
+      for (let i = 0; i < 60; i++) {
+        const response = await getById(createMockRequest(undefined, 'GET'), {
+          params,
+        })
+        expect(response.status).toBe(404)
+      }
+      const limited = await getById(createMockRequest(undefined, 'GET'), {
+        params,
+      })
+      expect(limited.status).toBe(429)
+      expect(limited.headers.get('Retry-After')).not.toBeNull()
+    })
   })
 
   describe('PUT Operations', () => {
