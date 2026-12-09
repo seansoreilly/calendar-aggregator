@@ -52,9 +52,23 @@ export function hashManagementToken(token: string): string {
 }
 
 /**
+ * Whether `provided` (a raw bearer token) matches the stored token. Rows written
+ * after hashing was introduced hold `sha256:<hex>`; older rows (and the
+ * in-memory dev store) still hold the raw token. Constant-time either way, and
+ * a stored digest is never accepted as a bearer token itself.
+ */
+function matchesStoredToken(provided: string, expected: string): boolean {
+  const candidate = expected.startsWith(HASH_PREFIX)
+    ? hashManagementToken(provided)
+    : provided
+  return tokensMatch(candidate, expected)
+}
+
+/**
  * Whether the request presents this collection's management token. Used on
  * read paths to decide between full and masked source URLs; never throws.
- * Collections without a stored token never match.
+ * Accepts exactly what `authorizeMutation` accepts. Collections without a
+ * stored token never match.
  */
 export function hasValidManagementToken(
   collection: CalendarCollection,
@@ -62,7 +76,7 @@ export function hasValidManagementToken(
 ): boolean {
   const expected = collection.managementToken
   const provided = extractBearerToken(authorizationHeader)
-  return Boolean(expected && provided && tokensMatch(provided, expected))
+  return Boolean(expected && provided && matchesStoredToken(provided, expected))
 }
 
 /**
@@ -87,12 +101,7 @@ export function authorizeMutation(
   if (!provided) {
     throw new UnauthorizedError()
   }
-  // Rows written after hashing was introduced hold `sha256:<hex>`; older rows
-  // (and the in-memory dev store) still hold the raw token.
-  const candidate = expected.startsWith(HASH_PREFIX)
-    ? hashManagementToken(provided)
-    : provided
-  if (!tokensMatch(candidate, expected)) {
+  if (!matchesStoredToken(provided, expected)) {
     throw new UnauthorizedError()
   }
 }

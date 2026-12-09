@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { authorizeMutation, hashManagementToken } from '../lib/collection-auth'
+import {
+  authorizeMutation,
+  hasValidManagementToken,
+  hashManagementToken,
+} from '../lib/collection-auth'
 import { RateLimiter } from '../lib/rate-limit'
 import {
   validateCollectionUpdateRequest,
@@ -40,6 +44,37 @@ describe('hashed management tokens', () => {
   it('still accepts legacy plaintext rows', () => {
     const c = collectionWith(FAKE_TOKEN)
     expect(() => authorizeMutation(c, `Bearer ${FAKE_TOKEN}`)).not.toThrow()
+  })
+})
+
+// The read path (full vs masked source URLs) must accept exactly the tokens
+// the mutation path accepts, including hashed rows.
+describe('hasValidManagementToken with hashed tokens', () => {
+  it('accepts the raw token against a stored digest', () => {
+    const c = collectionWith(hashManagementToken(FAKE_TOKEN))
+    expect(hasValidManagementToken(c, `Bearer ${FAKE_TOKEN}`)).toBe(true)
+  })
+
+  it('rejects the digest itself used as a bearer token', () => {
+    const digest = hashManagementToken(FAKE_TOKEN)
+    expect(
+      hasValidManagementToken(collectionWith(digest), `Bearer ${digest}`)
+    ).toBe(false)
+  })
+
+  it('rejects a wrong or missing token', () => {
+    const c = collectionWith(hashManagementToken(FAKE_TOKEN))
+    expect(hasValidManagementToken(c, 'Bearer wrong-token')).toBe(false)
+    expect(hasValidManagementToken(c, null)).toBe(false)
+  })
+
+  it('still accepts legacy plaintext rows', () => {
+    expect(
+      hasValidManagementToken(
+        collectionWith(FAKE_TOKEN),
+        `Bearer ${FAKE_TOKEN}`
+      )
+    ).toBe(true)
   })
 })
 
