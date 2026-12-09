@@ -10,7 +10,6 @@ import {
   computeICalETag,
   createCalendarHeadResponse,
   createCalendarNotModifiedResponse,
-  createCalendarPartialResponse,
   createCalendarSuccessResponse,
   parseCalendarDateRange,
   parseCalendarTimeout,
@@ -108,20 +107,20 @@ export async function GET(
         dateRange
       )
 
-      // Total failure: no source could be fetched → 503.
-      if (combineResult.status === 'failed') {
+      // Any number of failed sources (even all of them) still serves HTTP 200:
+      // calendar clients treat non-200 as a broken subscription. Failures are
+      // logged here and reported to the client in X-Calendar-Errors.
+      if (combineResult.status !== 'ok') {
         console.error(
-          `[Calendar API] Failed to combine feeds for ${guid}:`,
+          `[Calendar API] ${combineResult.status === 'failed' ? 'All sources failed' : 'Partial feed'} for ${guid}:`,
           combineResult.errors
         )
+      }
+      if (combineResult.status === 'failed') {
         trackEvent('calendar_feed_error', {
           collection_id: guid,
           error_type: 'combine_failed',
         })
-        return NextResponse.json(
-          { error: 'One or more calendar sources are unavailable' },
-          { status: 503 }
-        )
       }
 
       // Conditional GET: if the client already holds this exact feed (by strong
@@ -134,21 +133,12 @@ export async function GET(
         return createCalendarNotModifiedResponse(etag)
       }
 
-      const partial = combineResult.status === 'partial'
       trackEvent('calendar_feed_retrieved', {
         collection_id: guid,
         events_count: combineResult.eventsCount,
         calendars_count: combineResult.calendarsProcessed,
-        partial: partial ? 1 : 0,
+        partial: combineResult.status === 'ok' ? 0 : 1,
       })
-
-      if (partial) {
-        console.error(
-          `[Calendar API] Partial feed for ${guid}:`,
-          combineResult.errors
-        )
-        return createCalendarPartialResponse(collection, combineResult)
-      }
 
       return createCalendarSuccessResponse(collection, combineResult)
     } catch (error) {

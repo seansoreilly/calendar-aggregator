@@ -23,7 +23,7 @@ Feed query params: `timeout` (`parseCalendarTimeout`, `src/lib/calendar-response
 | `safe-fetch.ts`         | SSRF-hardened `fetch` wrapper (`:59`): textual guard, DNS-rebinding guard, redirect re-validation                           |
 | `collection-service.ts` | POST logic: `processCalendarInputs` (`:57`), `buildCollectionRecord` (`:93`), `generateGuid` (`:133`), token helpers        |
 | `collection-auth.ts`    | `extractBearerToken` (`:21`), `authorizeMutation` (`:51`). See [management-tokens.md](management-tokens.md)                 |
-| `calendar-response.ts`  | iCal response builders (`:207` success, `:223` partial, `:249` 304, `:259` HEAD), `computeICalETag` (`:17`), param parsers  |
+| `calendar-response.ts`  | iCal response builders (`:256` feed (always 200), `:286` 304, `:296` HEAD), `computeICalETag` (`:59`), param parsers        |
 | `calendar-utils.ts`     | `normalizeCalendarUrl` (`:19`), `buildCalendarSource` (`:26`), `validateCalendarUrl` (`:97`)                                |
 | `validation.ts`         | `UUID_REGEX` (`:12`), id/name/description validators, SSRF checks (`:219`, `:239`), request validators (`:291`, `:345`)     |
 | `rate-limit.ts`         | `RateLimiter` (`:40`) plus the two shared limiters (`:140` create, `:146` feed)                                             |
@@ -36,7 +36,7 @@ Feed query params: `timeout` (`parseCalendarTimeout`, `src/lib/calendar-response
 
 **Create a collection.** `POST /api/collections` runs the create rate limiter, then `validateCreateCollectionRequest`, `processCalendarInputs` (which calls `validateCalendarUrl` per source), `buildCollectionRecord`, and `saveCollectionToDatabase`. The response is the only place the management token is ever returned.
 
-**Serve a feed.** `GET /api/calendar/[guid]` runs the feed rate limiter, parses the timeout and date window, loads the collection with `findCollectionByGuidInDatabase`, calls `combineICalFeeds`, computes the ETag, and returns 304, 200, or 206 (partial) via the builders in `calendar-response.ts`.
+**Serve a feed.** `GET /api/calendar/[guid]` runs the feed rate limiter, parses the timeout and date window, loads the collection with `findCollectionByGuidInDatabase`, calls `combineICalFeeds`, computes the ETag, and returns 304 or 200 (even when some or all sources failed; see `X-Calendar-Errors`) via the builders in `calendar-response.ts`.
 
 ## Collection ID (guid) rules
 

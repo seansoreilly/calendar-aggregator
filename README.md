@@ -86,8 +86,8 @@ Filtering is approximate by design: recurring series are kept whole whenever the
 
 Response behaviour:
 
-- Responses carry a strong `ETag`; conditional requests with `If-None-Match` get `304 Not Modified`
-- If some source calendars fail, the feed is still served from the working sources with status `206 Partial Content`
+- Responses carry a strong `ETag`; conditional requests with `If-None-Match` get `304 Not Modified`. The ETag ignores `DTSTAMP` values and event order, so it only changes when the events do
+- The feed always returns `200 OK`, even if some or all source calendars fail: it is served from the working sources (an empty calendar if none work), and the failures are listed in the `X-Calendar-Errors` header
 - A collection may contain at most 25 source calendars (create/update return `400` beyond that); sources are fetched at most 5 at a time
 
 ### Update or delete a collection

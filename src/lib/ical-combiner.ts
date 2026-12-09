@@ -387,7 +387,8 @@ export async function combineICalFeeds(
   const result: CombineResult = {
     success: false,
     status: 'failed',
-    icalContent: '',
+    // Valid empty calendar, so a total failure still serves a well-formed feed.
+    icalContent: [generateICalHeader(), generateICalFooter()].join('\r\n'),
     eventsCount: 0,
     calendarsProcessed: 0,
     errors: [],
@@ -522,6 +523,7 @@ export async function combineICalFeeds(
   // success === true only when every enabled source was fetched without error.
   // At this point calendarsProcessed > 0 (the zero case returned earlier), so
   // the outcome is either a clean 'ok' or a 'partial' (some sources errored).
+  // The route serves HTTP 200 for every status; errors go in X-Calendar-Errors.
   result.success = result.errors.length === 0
   result.status = result.success ? 'ok' : 'partial'
 

@@ -29,10 +29,12 @@ export interface CalendarCollection {
 // Extended interface for database storage with Supabase
 
 // iCal combiner result.
-// `status` is the explicit tri-state the route branches on:
-//   - 'ok'      → every enabled source fetched OK (HTTP 200)
-//   - 'partial' → some sources fetched, at least one failed (HTTP 206)
-//   - 'failed'  → no source could be fetched (HTTP 503)
+// `status` is the explicit tri-state outcome of a combine:
+//   - 'ok'      → every enabled source fetched OK
+//   - 'partial' → some sources fetched, at least one failed
+//   - 'failed'  → no source could be fetched (icalContent is an empty VCALENDAR)
+// The feed route serves HTTP 200 for all three; failures are reported in the
+// X-Calendar-Errors header so a flaky source never breaks a subscription.
 // `success` is retained for compatibility and is equivalent to status === 'ok'.
 export type CombineStatus = 'ok' | 'partial' | 'failed'
 

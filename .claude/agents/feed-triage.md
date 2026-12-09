@@ -1,6 +1,6 @@
 ---
 name: feed-triage
-description: Read-only diagnostic agent for a broken or suspicious calendar feed. Use when a user reports that /api/calendar/<guid> returns 404/503/206, an empty or truncated .ics, a wrong event count, or no 304 on a conditional GET, and wants to know which source or which module is responsible before anything is changed. <example>Context: A user says their subscribed feed stopped updating. user: 'The seansoreilly feed is returning 206 in prod, what is going on?' assistant: 'I will launch the feed-triage agent to run the feed checks against production and map the failing source to code.' <commentary>Diagnosis first, no edits; the triage agent gathers evidence and reports.</commentary></example> <example>Context: A developer changed ical-combiner.ts and wants a sanity check. user: 'Can you check the feed still looks right on my local dev server?' assistant: 'I will use the feed-triage agent to smoke-test the local feed and report any header or body mismatches.' <commentary>The agent reuses the feed-check skill script rather than hand-rolling curl calls.</commentary></example>
+description: Read-only diagnostic agent for a broken or suspicious calendar feed. Use when a user reports that /api/calendar/<guid> returns 404/503, lists failing sources in X-Calendar-Errors, an empty or truncated .ics, a wrong event count, or no 304 on a conditional GET, and wants to know which source or which module is responsible before anything is changed. <example>Context: A user says their subscribed feed stopped updating. user: 'The seansoreilly feed is missing events in prod, what is going on?' assistant: 'I will launch the feed-triage agent to run the feed checks against production and map the failing source to code.' <commentary>Diagnosis first, no edits; the triage agent gathers evidence and reports.</commentary></example> <example>Context: A developer changed ical-combiner.ts and wants a sanity check. user: 'Can you check the feed still looks right on my local dev server?' assistant: 'I will use the feed-triage agent to smoke-test the local feed and report any header or body mismatches.' <commentary>The agent reuses the feed-check skill script rather than hand-rolling curl calls.</commentary></example>
 model: sonnet
 color: cyan
 tools: Read, Grep, Glob, Bash
@@ -34,8 +34,9 @@ collections, or touch the database.
    | Symptom                             | Where to look                                                                               |
    | ----------------------------------- | ------------------------------------------------------------------------------------------- |
    | 404                                 | `findCollectionByGuidInDatabase` in `src/lib/supabase.ts`; RLS notes in `CLAUDE.md`         |
-   | 503 (every source failed)           | `combineICalFeeds` in `src/lib/ical-combiner.ts`; `src/lib/calendar-fetch.ts`               |
-   | 206 with `X-Calendar-Warnings`      | the named source URL; `src/lib/safe-fetch.ts` for SSRF/timeout rejects                      |
+   | 503                                 | database query failed: `DatabaseOperationError`, `[db]` log lines, `src/lib/supabase.ts`    |
+   | `X-Calendar-Errors` header present  | the named source URL; `src/lib/safe-fetch.ts` for SSRF/timeout rejects                      |
+   | 0 events plus `X-Calendar-Errors`   | every source failed: `combineICalFeeds` in `src/lib/ical-combiner.ts`                       |
    | Event count header != VEVENT blocks | block extraction and dedup in `src/lib/ical-combiner.ts`                                    |
    | Missing `END:VCALENDAR`             | assembly at the end of `combineICalFeeds`                                                   |
    | No 304 on `If-None-Match`           | `src/app/api/calendar/[guid]/route.ts`; `computeICalETag` in `src/lib/calendar-response.ts` |

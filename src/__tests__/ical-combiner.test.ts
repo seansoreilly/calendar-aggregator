@@ -292,7 +292,7 @@ describe('combineICalFeeds', () => {
       expect(result.success).toBe(false)
       expect(result.calendarsProcessed).toBe(1)
       expect(result.eventsCount).toBe(1)
-      // icalContent must be populated for the route to serve HTTP 206
+      // icalContent must be populated so the route can serve the working sources
       expect(result.icalContent).toContain('BEGIN:VCALENDAR')
       expect(result.icalContent).toContain('Good Event')
       expect(result.errors.length).toBeGreaterThan(0)
@@ -752,7 +752,9 @@ describe('combineICalFeeds', () => {
       const result = await combineICalFeeds([])
       expect(result.eventsCount).toBe(0)
       expect(result.calendarsProcessed).toBe(0)
-      expect(result.icalContent).toBe('')
+      expect(result.icalContent).toBe(
+        'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Calendar Aggregator//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nEND:VCALENDAR'
+      )
       expect(result.status).toBe('failed')
       expect(Array.isArray(result.errors)).toBe(true)
       expect(Array.isArray(result.warnings)).toBe(true)
