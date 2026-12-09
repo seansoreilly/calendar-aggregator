@@ -10,7 +10,7 @@
  * changed directly in the database.
  */
 
-import { timingSafeEqual } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { CalendarCollection } from '../types/calendar'
 import { ForbiddenError, UnauthorizedError } from './errors'
 
@@ -40,6 +40,45 @@ function tokensMatch(provided: string, expected: string): boolean {
   return timingSafeEqual(a, b)
 }
 
+const HASH_PREFIX = 'sha256:'
+
+/**
+ * One-way digest stored in the database instead of the raw token, so a DB dump,
+ * backup or log line never yields a usable credential. Tokens are 192-bit
+ * random values, so an unsalted SHA-256 is sufficient (nothing to brute-force).
+ */
+export function hashManagementToken(token: string): string {
+  return HASH_PREFIX + createHash('sha256').update(token, 'utf8').digest('hex')
+}
+
+/**
+ * Whether `provided` (a raw bearer token) matches the stored token. Rows written
+ * after hashing was introduced hold `sha256:<hex>`; older rows (and the
+ * in-memory dev store) still hold the raw token. Constant-time either way, and
+ * a stored digest is never accepted as a bearer token itself.
+ */
+function matchesStoredToken(provided: string, expected: string): boolean {
+  const candidate = expected.startsWith(HASH_PREFIX)
+    ? hashManagementToken(provided)
+    : provided
+  return tokensMatch(candidate, expected)
+}
+
+/**
+ * Whether the request presents this collection's management token. Used on
+ * read paths to decide between full and masked source URLs; never throws.
+ * Accepts exactly what `authorizeMutation` accepts. Collections without a
+ * stored token never match.
+ */
+export function hasValidManagementToken(
+  collection: CalendarCollection,
+  authorizationHeader: string | null
+): boolean {
+  const expected = collection.managementToken
+  const provided = extractBearerToken(authorizationHeader)
+  return Boolean(expected && provided && matchesStoredToken(provided, expected))
+}
+
 /**
  * Authorize a mutation against a stored collection.
  *
@@ -59,7 +98,10 @@ export function authorizeMutation(
   }
 
   const provided = extractBearerToken(authorizationHeader)
-  if (!provided || !tokensMatch(provided, expected)) {
+  if (!provided) {
+    throw new UnauthorizedError()
+  }
+  if (!matchesStoredToken(provided, expected)) {
     throw new UnauthorizedError()
   }
 }

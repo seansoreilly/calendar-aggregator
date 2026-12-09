@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { combineICalFeeds } from '@/lib/ical-combiner'
+import { combineICalFeeds, foldICalLine } from '@/lib/ical-combiner'
 import { CalendarSource } from '@/types/calendar'
 
 // Helpers to build iCal fixture strings
@@ -292,7 +292,7 @@ describe('combineICalFeeds', () => {
       expect(result.success).toBe(false)
       expect(result.calendarsProcessed).toBe(1)
       expect(result.eventsCount).toBe(1)
-      // icalContent must be populated for the route to serve HTTP 206
+      // icalContent must be populated so the route can serve the working sources
       expect(result.icalContent).toContain('BEGIN:VCALENDAR')
       expect(result.icalContent).toContain('Good Event')
       expect(result.errors.length).toBeGreaterThan(0)
@@ -752,7 +752,9 @@ describe('combineICalFeeds', () => {
       const result = await combineICalFeeds([])
       expect(result.eventsCount).toBe(0)
       expect(result.calendarsProcessed).toBe(0)
-      expect(result.icalContent).toBe('')
+      expect(result.icalContent).toBe(
+        'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Calendar Aggregator//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nEND:VCALENDAR'
+      )
       expect(result.status).toBe('failed')
       expect(Array.isArray(result.errors)).toBe(true)
       expect(Array.isArray(result.warnings)).toBe(true)
@@ -778,5 +780,105 @@ describe('combineICalFeeds', () => {
 
       expect(result.eventsCount).toBe(3)
     })
+  })
+
+  describe('X-WR-CALNAME', () => {
+    function okFeed(): void {
+      vi.mocked(fetch).mockResolvedValue(
+        makeOkResponse(makeCalendar([makeEvent('uid-1@test', 'Meeting')]))
+      )
+    }
+
+    it('sets X-WR-CALNAME from the calendar name', async () => {
+      okFeed()
+      const result = await combineICalFeeds(
+        [makeSource('https://example.com/cal.ics')],
+        5000,
+        undefined,
+        'Sean - All'
+      )
+      expect(result.icalContent).toContain('\r\nX-WR-CALNAME:Sean - All\r\n')
+      // Header property, so it must come before the first component.
+      expect(result.icalContent.indexOf('X-WR-CALNAME')).toBeLessThan(
+        result.icalContent.indexOf('BEGIN:VEVENT')
+      )
+    })
+
+    it('omits X-WR-CALNAME when no name is given', async () => {
+      okFeed()
+      const result = await combineICalFeeds([
+        makeSource('https://example.com/cal.ics'),
+      ])
+      expect(result.icalContent).not.toContain('X-WR-CALNAME')
+    })
+
+    it('escapes TEXT special characters', async () => {
+      okFeed()
+      const result = await combineICalFeeds(
+        [makeSource('https://example.com/cal.ics')],
+        5000,
+        undefined,
+        'Work, Home; Misc\\Other\nLine'
+      )
+      expect(result.icalContent).toContain(
+        'X-WR-CALNAME:Work\\, Home\\; Misc\\\\Other\\nLine\r\n'
+      )
+    })
+
+    it('is set on the empty calendar served when every source fails', async () => {
+      mockFetchError('Network error')
+      const result = await combineICalFeeds(
+        [makeSource('https://example.com/cal.ics')],
+        5000,
+        undefined,
+        'Sean - All'
+      )
+      expect(result.status).toBe('failed')
+      expect(result.icalContent).toContain('X-WR-CALNAME:Sean - All')
+    })
+  })
+
+  describe('timeout error message', () => {
+    it('reports the timeout actually in force', async () => {
+      const timeout = new Error('The operation was aborted due to timeout')
+      timeout.name = 'TimeoutError'
+      vi.mocked(fetch).mockRejectedValue(timeout)
+
+      const result = await combineICalFeeds(
+        [makeSource('https://example.com/cal.ics', { name: 'Slow' })],
+        2000
+      )
+
+      expect(result.errors).toContain(
+        'Failed to fetch calendar "Slow": Connection timeout after 2000ms'
+      )
+    })
+  })
+})
+
+describe('foldICalLine', () => {
+  const octets = (s: string): number => new TextEncoder().encode(s).length
+
+  it('leaves lines of 75 octets or fewer alone', () => {
+    const line = 'X'.repeat(75)
+    expect(foldICalLine(line)).toBe(line)
+  })
+
+  it('folds long lines to at most 75 octets each and unfolds losslessly', () => {
+    const line = 'X-WR-CALNAME:' + 'abcdefghij'.repeat(20)
+    const folded = foldICalLine(line)
+    const parts = folded.split('\r\n')
+    expect(parts.length).toBeGreaterThan(1)
+    for (const part of parts) expect(octets(part)).toBeLessThanOrEqual(75)
+    for (const part of parts.slice(1)) expect(part.startsWith(' ')).toBe(true)
+    expect(folded.replace(/\r\n /g, '')).toBe(line)
+  })
+
+  it('never splits a multi-byte character', () => {
+    const line = 'X-WR-CALNAME:' + '日本語カレンダー'.repeat(10)
+    const folded = foldICalLine(line)
+    for (const part of folded.split('\r\n'))
+      expect(octets(part)).toBeLessThanOrEqual(75)
+    expect(folded.replace(/\r\n /g, '')).toBe(line)
   })
 })

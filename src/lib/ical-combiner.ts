@@ -3,7 +3,7 @@ import {
   CalendarSource,
   CombineResult,
 } from '../types/calendar'
-import { fetchCalendarBody } from './calendar-fetch'
+import { DEFAULT_FETCH_TIMEOUT_MS, fetchCalendarBody } from './calendar-fetch'
 import {
   SOURCE_FETCH_CONCURRENCY,
   mapSettledWithConcurrency,
@@ -15,16 +15,59 @@ const MAX_TOTAL_EVENTS = 50_000
 const MS_PER_DAY = 86_400_000
 
 /**
- * Generate standard iCal header
+ * Escape a value for an iCal TEXT property (RFC 5545 §3.3.11).
  */
-function generateICalHeader(): string {
-  return [
+function escapeICalText(value: string): string {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r\n|\r|\n/g, '\\n')
+}
+
+/**
+ * Fold a content line to at most 75 octets per line (RFC 5545 §3.1):
+ * continuation lines start with a single space. Splits on code points so a
+ * multi-byte character is never cut in half.
+ */
+export function foldICalLine(line: string): string {
+  const encoder = new TextEncoder()
+  const lines: string[] = []
+  let current = ''
+  let currentBytes = 0
+  for (const char of line) {
+    const charBytes = encoder.encode(char).length
+    // First line may hold 75 octets; continuations hold 74 plus the space.
+    const limit = lines.length === 0 ? 75 : 74
+    if (currentBytes + charBytes > limit) {
+      lines.push(current)
+      current = ''
+      currentBytes = 0
+    }
+    current += char
+    currentBytes += charBytes
+  }
+  lines.push(current)
+  return lines.join('\r\n ')
+}
+
+/**
+ * Generate standard iCal header. `calendarName` becomes X-WR-CALNAME, the
+ * display name that Google, Apple and Cal.com show for a subscribed feed.
+ */
+function generateICalHeader(calendarName?: string): string {
+  const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Calendar Aggregator//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-  ].join('\r\n')
+  ]
+  const name = calendarName?.trim()
+  if (name) {
+    lines.push(foldICalLine(`X-WR-CALNAME:${escapeICalText(name)}`))
+  }
+  return lines.join('\r\n')
 }
 
 /**
@@ -349,13 +392,15 @@ type FetchResult =
  * Fetch calendar data as raw iCal content via the shared, size-capped fetch
  * stack (`fetchCalendarBody` — SSRF-hardened, byte-capped, iCal sanity-checked).
  * The `signal` is forwarded so that the combiner's per-source AbortController
- * timeout cancels the underlying request promptly.
+ * timeout cancels the underlying request promptly; `timeoutMs` is forwarded
+ * so a timeout error reports the timeout actually in force.
  */
 async function fetchRawICalContent(
   calendar: CalendarSource,
-  signal: AbortSignal
+  signal: AbortSignal,
+  timeoutMs: number
 ): Promise<FetchResult> {
-  const result = await fetchCalendarBody(calendar.url, { signal })
+  const result = await fetchCalendarBody(calendar.url, { signal, timeoutMs })
 
   if (!result.ok) {
     return { success: false, error: result.error }
@@ -381,13 +426,17 @@ async function fetchRawICalContent(
  */
 export async function combineICalFeeds(
   calendars: CalendarSource[],
-  timeoutMs: number = 15000,
-  dateRange?: CalendarDateRange
+  timeoutMs: number = DEFAULT_FETCH_TIMEOUT_MS,
+  dateRange?: CalendarDateRange,
+  calendarName?: string
 ): Promise<CombineResult> {
   const result: CombineResult = {
     success: false,
     status: 'failed',
-    icalContent: '',
+    // Valid empty calendar, so a total failure still serves a well-formed feed.
+    icalContent: [generateICalHeader(calendarName), generateICalFooter()].join(
+      '\r\n'
+    ),
     eventsCount: 0,
     calendarsProcessed: 0,
     errors: [],
@@ -417,7 +466,7 @@ export async function combineICalFeeds(
       const timer = setTimeout(() => controller.abort(), timeoutMs)
 
       try {
-        return await fetchRawICalContent(calendar, controller.signal)
+        return await fetchRawICalContent(calendar, controller.signal, timeoutMs)
       } catch (error) {
         return {
           success: false,
@@ -501,7 +550,7 @@ export async function combineICalFeeds(
   const icalParts: string[] = []
 
   // Add header
-  icalParts.push(generateICalHeader())
+  icalParts.push(generateICalHeader(calendarName))
 
   // Add timezones first (they need to be defined before events that reference them)
   if (uniqueTimezones.length > 0) {
@@ -522,6 +571,7 @@ export async function combineICalFeeds(
   // success === true only when every enabled source was fetched without error.
   // At this point calendarsProcessed > 0 (the zero case returned earlier), so
   // the outcome is either a clean 'ok' or a 'partial' (some sources errored).
+  // The route serves HTTP 200 for every status; errors go in X-Calendar-Errors.
   result.success = result.errors.length === 0
   result.status = result.success ? 'ok' : 'partial'
 
