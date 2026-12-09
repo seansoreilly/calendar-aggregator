@@ -9,7 +9,7 @@ import {
 } from '../lib/calendar-response'
 import { CalendarCollection } from '../types/calendar'
 
-const DEFAULT_TIMEOUT_MS = 15000
+const DEFAULT_TIMEOUT_MS = 5000
 const MIN_TIMEOUT_MS = 1000
 const MAX_TIMEOUT_MS = 30000
 

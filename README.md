@@ -11,7 +11,7 @@ Combine multiple iCal calendar feeds into a single subscription URL. Works with 
 3. Save the management token shown after creation
 4. Subscribe to the generated URL in any calendar app
 
-When your calendar app fetches the feed, events are pulled from all sources in real time, deduplicated by UID, and returned as a single `.ics` file. Nothing is cached — only the collection metadata (name, source URLs) is stored.
+When your calendar app fetches the feed, events are pulled from all sources, deduplicated by UID, and returned as a single `.ics` file. Only the collection metadata (name, source URLs) is stored; event data is never saved, though combined feed responses may be served from the CDN cache for up to 5 minutes.
 
 Collections can be edited later at `/manage/{guid}` using the management token.
 
@@ -55,7 +55,7 @@ Returns `text/calendar`. Subscribe to this URL in any calendar app.
 
 Optional query parameters:
 
-- `timeout=5000` — per-source fetch timeout in milliseconds (1000–30000, default 15000)
+- `timeout=5000` — how long to wait for **each source calendar**, in milliseconds (1000–30000, default 5000). It is not a limit on the combined feed: sources are fetched in parallel, and any source slower than this is skipped and reported in `X-Calendar-Errors`, so the combined feed answers in roughly this time even when a source is down. Raise it only for a source that is slow but working
 - `start=YYYY-MM-DD` / `end=YYYY-MM-DD` — only include events overlapping this inclusive date range (UTC days)
 - `past=<n><d|w|m|y>` / `future=<n><d|w|m|y>` — rolling window relative to the request time, e.g. `past=2w` drops events that ended more than two weeks ago, `future=3m` drops events starting more than three months ahead
 
@@ -86,8 +86,11 @@ Filtering is approximate by design: recurring series are kept whole whenever the
 
 Response behaviour:
 
+- The combined calendar carries `X-WR-CALNAME` set to the collection name, so calendar apps show a readable name
 - Responses carry a strong `ETag`; conditional requests with `If-None-Match` get `304 Not Modified`. The ETag ignores `DTSTAMP` values and event order, so it only changes when the events do
 - The feed always returns `200 OK`, even if some or all source calendars fail: it is served from the working sources (an empty calendar if none work), and the failures are listed in the `X-Calendar-Errors` header
+- Responses are cacheable for 5 minutes (`Cache-Control: public, max-age=300`)
+- Diagnostic headers: `X-Calendar-Events-Count`, `X-Calendar-Sources-Processed`, `X-Calendar-Sources-Total`, `X-Calendar-Warnings` (e.g. duplicates removed) and `X-Calendar-Errors` (sources that failed)
 - A collection may contain at most 25 source calendars (create/update return `400` beyond that); sources are fetched at most 5 at a time
 
 ### Update or delete a collection
@@ -99,7 +102,7 @@ curl -X PUT https://www.calendar-aggregator.online/api/collections/{guid} \
   -d '{ "name": "New Name" }'
 ```
 
-`PUT` and `DELETE` require the collection's management token as a bearer token. Collections created before tokens were introduced can still be modified without one. A web UI for editing lives at `/manage/{guid}`.
+`PUT` and `DELETE` require the collection's management token as a bearer token. Collections created before tokens were introduced have no token and return `403` until one is assigned. A web UI for editing lives at `/manage/{guid}`.
 
 ### Other endpoints
 

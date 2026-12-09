@@ -5,6 +5,7 @@ import {
   CalendarDateRange,
   CombineResult,
 } from '../types/calendar'
+import { DEFAULT_FETCH_TIMEOUT_MS } from './calendar-fetch'
 
 const CALENDAR_CONTENT_TYPE = 'text/calendar; charset=utf-8'
 const CALENDAR_CACHE_CONTROL = 'public, max-age=300'
@@ -64,7 +65,7 @@ export function computeICalETag(icalContent: string): string {
 }
 const MIN_TIMEOUT_MS = 1000
 const MAX_TIMEOUT_MS = 30000
-const DEFAULT_TIMEOUT_MS = 15000
+const DEFAULT_TIMEOUT_MS = DEFAULT_FETCH_TIMEOUT_MS
 
 function sanitizeFilename(name: string): string {
   return name.replace(/[^a-zA-Z0-9-_]/g, '-')

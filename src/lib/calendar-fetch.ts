@@ -16,7 +16,9 @@ import { safeFetch } from './safe-fetch'
 export const DEFAULT_MAX_SOURCE_BYTES = 25_000_000
 
 /** Default request timeout for a single calendar fetch. */
-export const DEFAULT_FETCH_TIMEOUT_MS = 15_000
+// 5 s: one dead source must not make every subscriber wait. Subscribers such
+// as Cal.com fail the whole feed when it is slow; `?timeout=` overrides.
+export const DEFAULT_FETCH_TIMEOUT_MS = 5_000
 
 /** Request headers presented to calendar sources. */
 const CALENDAR_FETCH_HEADERS: Record<string, string> = {
