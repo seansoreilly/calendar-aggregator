@@ -23,12 +23,13 @@ Source URLs often embed secrets (Google `private-<key>`, signed query strings), 
 
 ## Rate limiting
 
-`src/lib/rate-limit.ts` is a best-effort in-memory sliding window keyed by client IP (`clientKeyFromHeaders`, `:94`). It only counts requests that hit the same warm instance, so treat it as abuse damping, not a guarantee. Two shared limiters:
+`src/lib/rate-limit.ts` is a best-effort in-memory sliding window keyed by client IP (`clientKeyFromHeaders`, `:94`). It only counts requests that hit the same warm instance, so treat it as abuse damping, not a guarantee. Vercel overwrites `x-forwarded-for`, so clients cannot spoof the key. Every public route that reads the database is limited:
 
 | Limiter                   | Route                                  | Default       | Env override                |
 | ------------------------- | -------------------------------------- | ------------- | --------------------------- |
 | `collectionCreateLimiter` | `POST /api/collections`                | 10 per minute | `RATE_LIMIT_CREATE_PER_MIN` |
 | `calendarFeedLimiter`     | `GET`/`HEAD /api/calendar/[guid]`      | 60 per minute | `RATE_LIMIT_FEED_PER_MIN`   |
+| `collectionReadLimiter`   | `GET /api/collections/[guid]`          | 60 per minute | `RATE_LIMIT_READ_PER_MIN`   |
 | `collectionMutateLimiter` | `PUT`/`DELETE /api/collections/[guid]` | 30 per minute | `RATE_LIMIT_MUTATE_PER_MIN` |
 
 `rateLimitResponse` (`:111`) returns 429 with `Retry-After`. Tests: `src/__tests__/rate-limit.test.ts` and `src/__tests__/integration/collection-auth.test.ts`.

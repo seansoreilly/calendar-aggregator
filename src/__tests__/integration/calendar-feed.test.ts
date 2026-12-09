@@ -7,6 +7,7 @@ import {
   CombineResult,
 } from '../../types/calendar'
 import { computeICalETag } from '../../lib/calendar-response'
+import { DatabaseOperationError } from '../../lib/errors'
 
 vi.mock('../../lib/supabase', () => ({
   findCollectionByGuidInDatabase: vi.fn(),
@@ -488,5 +489,78 @@ describe('HEAD /api/calendar/[guid]', () => {
     const { request, params } = makeRequest('test-collection')
     await HEAD(request, { params })
     expect(mockCombine).not.toHaveBeenCalled()
+  })
+
+  it('returns 503 (not 400) when the database is unavailable', async () => {
+    mockFind.mockRejectedValue(
+      new DatabaseOperationError('find', new Error('connection refused'))
+    )
+    const { request, params } = makeRequest('test-collection')
+    const response = await HEAD(request, { params })
+    expect(response.status).toBe(503)
+  })
+})
+
+// Header values must be ByteStrings: a code point above U+00FF throws a
+// TypeError. Names are user-chosen, so a curly apostrophe or an emoji used to
+// turn a partial feed (and every HEAD) into a 500.
+describe('non-Latin-1 names in response headers', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const UNICODE_NAME = 'Sean’s ☕ calendar – 日本'
+
+  it('GET still serves 200 when an error names a non-Latin-1 source', async () => {
+    mockFind.mockResolvedValue(BASE_COLLECTION)
+    mockCombine.mockResolvedValue(
+      makeCombineResult({
+        success: false,
+        status: 'partial',
+        errors: [`Failed to fetch calendar "${UNICODE_NAME}": timeout`],
+        warnings: [`No events found in calendar: ${UNICODE_NAME}`],
+      })
+    )
+
+    const { request, params } = makeRequest('test-collection')
+    const response = await GET(request, { params })
+
+    expect(response.status).toBe(200)
+    const errors = JSON.parse(
+      response.headers.get('X-Calendar-Errors') ?? ''
+    ) as string[]
+    expect(errors[0]).toContain(UNICODE_NAME)
+    const warnings = JSON.parse(
+      response.headers.get('X-Calendar-Warnings') ?? ''
+    ) as string[]
+    expect(warnings[0]).toContain(UNICODE_NAME)
+  })
+
+  it('HEAD serves 200 for a collection with a non-Latin-1 name', async () => {
+    mockFind.mockResolvedValue({
+      ...BASE_COLLECTION,
+      name: UNICODE_NAME,
+      description: UNICODE_NAME,
+    })
+    const { request, params } = makeRequest('test-collection')
+    const response = await HEAD(request, { params })
+
+    expect(response.status).toBe(200)
+    expect(
+      decodeURIComponent(response.headers.get('X-Collection-Name') ?? '')
+    ).toBe(UNICODE_NAME)
+    expect(
+      decodeURIComponent(response.headers.get('X-Collection-Description') ?? '')
+    ).toBe(UNICODE_NAME)
+  })
+
+  it('HEAD leaves plain ASCII names readable', async () => {
+    mockFind.mockResolvedValue({ ...BASE_COLLECTION, name: 'Team 100% (A&B)' })
+    const { request, params } = makeRequest('test-collection')
+    const response = await HEAD(request, { params })
+    expect(response.headers.get('X-Collection-Name')).toBe('Team 100%25 (A&B)')
+    expect(
+      decodeURIComponent(response.headers.get('X-Collection-Name') ?? '')
+    ).toBe('Team 100% (A&B)')
   })
 })

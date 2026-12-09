@@ -166,6 +166,14 @@ export const calendarFeedLimiter = new RateLimiter({
   windowMs: 60_000,
 })
 
+// Collection reads (GET /api/collections/[guid]): default 60 per minute per
+// IP. Each read costs a database lookup and reveals whether an id exists, so
+// without a cap guessable custom ids could be enumerated at full speed.
+export const collectionReadLimiter = new RateLimiter({
+  limit: readEnvInt('RATE_LIMIT_READ_PER_MIN', 60),
+  windowMs: 60_000,
+})
+
 // Collection mutations (PUT/DELETE /api/collections/[guid]): default 30 per
 // minute per IP. Caps token-guessing attempts and DB load from unauthenticated
 // callers (each attempt costs a database read before the token is checked).

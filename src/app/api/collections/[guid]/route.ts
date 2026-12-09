@@ -32,6 +32,7 @@ import { stripManagementToken } from '../../../../lib/collection-service'
 import {
   clientKeyFromHeaders,
   collectionMutateLimiter,
+  collectionReadLimiter,
   rateLimitResponse,
 } from '../../../../lib/rate-limit'
 
@@ -48,6 +49,14 @@ export async function GET(
 ) {
   try {
     const { guid } = await params
+    // Reads cost a database lookup and confirm whether an id exists; cap them
+    // so guessable custom ids cannot be enumerated at full speed.
+    const rate = collectionReadLimiter.check(
+      clientKeyFromHeaders(request.headers)
+    )
+    if (!rate.allowed) {
+      return rateLimitResponse(rate)
+    }
 
     // Validate ID format (UUID or custom ID)
     try {

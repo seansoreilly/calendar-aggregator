@@ -71,8 +71,37 @@ function sanitizeFilename(name: string): string {
   return name.replace(/[^a-zA-Z0-9-_]/g, '-')
 }
 
-function sanitizeHeaderValue(v: string): string {
-  return v.replace(/[\r\n\t\x00-\x1f\x7f]/g, '')
+const utf8 = new TextEncoder()
+
+/**
+ * Header-safe text: drops control characters (CRLF injection) and
+ * percent-encodes `%` and anything outside printable ASCII as UTF-8, so a
+ * client recovers the original with `decodeURIComponent`. Header values must
+ * be ByteStrings; a raw code point above U+00FF (a curly apostrophe, an emoji)
+ * makes the Response constructor throw. TextEncoder also turns a lone
+ * surrogate into U+FFFD instead of throwing like encodeURIComponent would.
+ */
+function encodeHeaderText(v: string): string {
+  return v
+    .replace(/[\x00-\x1f\x7f]/g, '')
+    .replace(/%|[^\x20-\x7e]+/g, match =>
+      Array.from(
+        utf8.encode(match),
+        byte => `%${byte.toString(16).toUpperCase().padStart(2, '0')}`
+      ).join('')
+    )
+}
+
+/**
+ * JSON for a header value. JSON.stringify already escapes control
+ * characters; non-ASCII is escaped as `\uXXXX` so the value is a ByteString
+ * and still parses back to the original strings.
+ */
+function encodeHeaderJson(value: unknown): string {
+  return JSON.stringify(value).replace(
+    /[^\x00-\x7e]/g,
+    char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
+  )
 }
 
 function countEnabledCalendars(collection: CalendarCollection): number {
@@ -98,9 +127,7 @@ function buildCalendarHeaders(
   }
 
   if (combineResult.warnings.length > 0) {
-    headers['X-Calendar-Warnings'] = sanitizeHeaderValue(
-      JSON.stringify(combineResult.warnings)
-    )
+    headers['X-Calendar-Warnings'] = encodeHeaderJson(combineResult.warnings)
   }
 
   return headers
@@ -263,9 +290,7 @@ export function createCalendarSuccessResponse(
 ): NextResponse {
   const headers = buildCalendarHeaders(collection, combineResult)
   if (combineResult.errors.length > 0) {
-    headers['X-Calendar-Errors'] = sanitizeHeaderValue(
-      JSON.stringify(combineResult.errors)
-    )
+    headers['X-Calendar-Errors'] = encodeHeaderJson(combineResult.errors)
   }
   headers['ETag'] = computeICalETag(combineResult.icalContent)
 
@@ -303,13 +328,13 @@ export function createCalendarHeadResponse(
     status: 200,
     headers: {
       'Content-Type': CALENDAR_CONTENT_TYPE,
-      'X-Collection-Name': sanitizeHeaderValue(collection.name),
-      'X-Collection-Description': sanitizeHeaderValue(
+      'X-Collection-Name': encodeHeaderText(collection.name),
+      'X-Collection-Description': encodeHeaderText(
         collection.description || ''
       ),
       'X-Calendar-Sources-Count': enabledCalendarsCount.toString(),
-      'X-Collection-Created': sanitizeHeaderValue(collection.createdAt),
-      'X-Collection-Updated': sanitizeHeaderValue(
+      'X-Collection-Created': encodeHeaderText(collection.createdAt),
+      'X-Collection-Updated': encodeHeaderText(
         collection.updatedAt || collection.createdAt
       ),
       'Cache-Control': CALENDAR_CACHE_CONTROL,
