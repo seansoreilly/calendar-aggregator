@@ -6,7 +6,7 @@ export function tokenStorageKey(guid: string): string {
 }
 
 export const FIELD_CLASS =
-  'w-full border border-rule bg-paper px-3 py-2.5 text-sm text-ink placeholder-graphite/60 transition-colors focus:border-ink focus:outline-hidden focus:ring-0'
+  'w-full border border-rule bg-paper px-3 py-2.5 text-sm text-ink placeholder-graphite transition-colors focus:border-ink focus:outline-hidden focus:ring-0'
 
 let rowIdCounter = 0
 
@@ -29,3 +29,7 @@ export function createEmptyCalendarRow(
 ): CalendarRow {
   return { id: createRowId('cal'), url: '', name, color, enabled: true }
 }
+
+/** Swatch colours for new calendar sources; match the --stamp and --ok tokens. */
+export const PRIMARY_SOURCE_COLOR = '#1b3a6b'
+export const ADDED_SOURCE_COLOR = '#3f7d58'
