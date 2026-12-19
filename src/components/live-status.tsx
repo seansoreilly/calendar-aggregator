@@ -18,9 +18,9 @@ interface HealthData {
 function dotColor(status?: string): string {
   switch (status) {
     case 'healthy':
-      return '#3F7D58'
+      return 'var(--ok)'
     case 'degraded':
-      return '#B8860B'
+      return 'var(--warn)'
     default:
       return 'var(--today)'
   }

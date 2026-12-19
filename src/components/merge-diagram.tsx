@@ -19,7 +19,7 @@ const SOURCES: SourceFeed[] = [
   },
   {
     label: 'family.ics',
-    color: '#3F7D58',
+    color: 'var(--ok)',
     lines: ['SUMMARY:School pickup', 'DTSTART:1515'],
   },
   {
@@ -35,7 +35,7 @@ const MERGED = [
   { text: 'SUMMARY:Standup', color: 'var(--stamp)' },
   { text: 'SUMMARY:Match day', color: 'var(--today)' },
   { text: 'SUMMARY:Design review', color: 'var(--stamp)' },
-  { text: 'SUMMARY:School pickup', color: '#3F7D58' },
+  { text: 'SUMMARY:School pickup', color: 'var(--ok)' },
   { text: 'END:VCALENDAR', muted: true },
 ]
 

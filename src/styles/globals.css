@@ -72,6 +72,8 @@
     --rule: #d8ddda;
     --today: #bd3d24;
     --stamp: #1b3a6b;
+    --ok: #3f7d58;
+    --warn: #b8860b;
 
     /* shadcn-compatible aliases, kept so existing primitives resolve. */
     --background: 156 12% 95%;
