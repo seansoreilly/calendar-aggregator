@@ -48,7 +48,7 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    border-color: var(--rule);
   }
 
   /* v4 preflight reverted buttons to cursor: default; keep the v3 pointer */
