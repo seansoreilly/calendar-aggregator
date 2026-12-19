@@ -15,6 +15,7 @@ import {
 import { PublicCollectionResponse } from '../types/calendar'
 import {
   CalendarRow,
+  ADDED_SOURCE_COLOR,
   FIELD_CLASS,
   createRowId,
   tokenStorageKey,
@@ -125,7 +126,7 @@ export default function ManageCollectionForm({
         id: createRowId('row'),
         url: '',
         name: `Calendar ${calendars.length + 1}`,
-        color: '#3f7d58',
+        color: ADDED_SOURCE_COLOR,
         enabled: true,
       },
     ])

@@ -29,3 +29,7 @@ export function createEmptyCalendarRow(
 ): CalendarRow {
   return { id: createRowId('cal'), url: '', name, color, enabled: true }
 }
+
+/** Swatch colours for new calendar sources; match the --stamp and --ok tokens. */
+export const PRIMARY_SOURCE_COLOR = '#1b3a6b'
+export const ADDED_SOURCE_COLOR = '#3f7d58'

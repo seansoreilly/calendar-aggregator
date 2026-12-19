@@ -5,7 +5,9 @@ import { Plus, Loader2, Copy, Check, KeyRound } from 'lucide-react'
 import { trackEvent } from '../lib/gtag'
 import {
   CalendarRow,
+  ADDED_SOURCE_COLOR,
   FIELD_CLASS,
+  PRIMARY_SOURCE_COLOR,
   createEmptyCalendarRow,
   tokenStorageKey,
 } from '../lib/collection-form'
@@ -22,7 +24,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
   const [name, setName] = useState('')
   const [customId, setCustomId] = useState('')
   const [calendars, setCalendars] = useState<CalendarRow[]>([
-    createEmptyCalendarRow('Main calendar', '#1b3a6b'),
+    createEmptyCalendarRow('Main calendar', PRIMARY_SOURCE_COLOR),
   ])
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -39,7 +41,10 @@ export default function CreateCollectionForm(): React.JSX.Element {
   const addCalendar = () => {
     setCalendars([
       ...calendars,
-      createEmptyCalendarRow(`Calendar ${calendars.length + 1}`, '#3f7d58'),
+      createEmptyCalendarRow(
+        `Calendar ${calendars.length + 1}`,
+        ADDED_SOURCE_COLOR
+      ),
     ])
   }
 
@@ -67,7 +72,9 @@ export default function CreateCollectionForm(): React.JSX.Element {
     setName('')
     setCustomId('')
     setError(null)
-    setCalendars([createEmptyCalendarRow('Main calendar', '#1b3a6b')])
+    setCalendars([
+      createEmptyCalendarRow('Main calendar', PRIMARY_SOURCE_COLOR),
+    ])
   }
 
   /**
