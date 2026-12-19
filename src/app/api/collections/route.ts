@@ -15,6 +15,7 @@ import {
   generateGuid,
   processCalendarInputs,
 } from '../../../lib/collection-service'
+import { parseJsonBody } from '../../../lib/request-body'
 import {
   clientKeyFromHeaders,
   collectionCreateLimiter,
@@ -24,7 +25,7 @@ import {
 /**
  * POST /api/collections - Create new calendar collection
  */
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     // Best-effort per-IP rate limit on the (write-heavy) create path.
     const rate = collectionCreateLimiter.check(
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
       return rateLimitResponse(rate)
     }
 
-    const body: CreateCollectionRequest = await request.json()
+    const body = await parseJsonBody<CreateCollectionRequest>(request)
 
     // Validate request using structured validation
     try {

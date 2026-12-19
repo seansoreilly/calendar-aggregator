@@ -18,9 +18,9 @@ interface HealthData {
 function dotColor(status?: string): string {
   switch (status) {
     case 'healthy':
-      return '#3F7D58'
+      return 'var(--ok)'
     case 'degraded':
-      return '#B8860B'
+      return 'var(--warn)'
     default:
       return 'var(--today)'
   }
@@ -52,7 +52,7 @@ function Row({
   )
 }
 
-export default function LiveStatus() {
+export default function LiveStatus(): React.JSX.Element {
   const [healthData, setHealthData] = useState<HealthData | null>(null)
   const [loading, setLoading] = useState(true)
 

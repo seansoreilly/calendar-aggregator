@@ -25,7 +25,7 @@ const STEPS = [
   },
 ]
 
-export default function HomePage() {
+export default function HomePage(): React.JSX.Element {
   return (
     <div className="mx-auto max-w-6xl px-5 sm:px-8">
       {/* Hero: the transformation, stated and then shown. */}

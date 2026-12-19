@@ -29,6 +29,7 @@ import {
   resolveMaskedSourceUrls,
 } from '../../../../lib/source-mask'
 import { stripManagementToken } from '../../../../lib/collection-service'
+import { parseJsonBody } from '../../../../lib/request-body'
 import {
   clientKeyFromHeaders,
   collectionMutateLimiter,
@@ -46,7 +47,7 @@ import {
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ guid: string }> }
-) {
+): Promise<NextResponse> {
   try {
     const { guid } = await params
     // Reads cost a database lookup and confirm whether an id exists; cap them
@@ -99,7 +100,7 @@ export async function GET(
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ guid: string }> }
-) {
+): Promise<NextResponse> {
   try {
     const { guid } = await params
     const rate = collectionMutateLimiter.check(
@@ -109,7 +110,7 @@ export async function PUT(
       return rateLimitResponse(rate)
     }
 
-    const body: UpdateCollectionRequest = await request.json()
+    const body = await parseJsonBody<UpdateCollectionRequest>(request)
 
     if (!guid) {
       return NextResponse.json({ error: 'GUID is required' }, { status: 400 })
@@ -190,7 +191,7 @@ export async function PUT(
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ guid: string }> }
-) {
+): Promise<NextResponse> {
   try {
     const { guid } = await params
     const rate = collectionMutateLimiter.check(

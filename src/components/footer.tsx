@@ -1,7 +1,7 @@
 import { GithubIcon } from '@/components/github-icon'
 import Link from 'next/link'
 
-export function Footer() {
+export function Footer(): React.JSX.Element {
   return (
     <footer className="mt-auto border-t border-rule bg-paper">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-8">
