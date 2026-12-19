@@ -114,7 +114,7 @@ export function CalendarSourceRow({
         type="button"
         onClick={() => onRemove(index)}
         disabled={!canRemove}
-        className="mt-1 shrink-0 p-2 text-graphite transition-colors hover:text-today disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-graphite"
+        className="mt-0 inline-flex h-11 w-11 shrink-0 items-center justify-center text-graphite transition-colors hover:text-today disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-graphite"
         aria-label={`Remove calendar ${index + 1}`}
       >
         <Trash2 className="h-4 w-4" />
