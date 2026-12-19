@@ -2,7 +2,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { GithubIcon } from '@/components/github-icon'
 
-export function Navbar() {
+export function Navbar(): React.JSX.Element {
   return (
     <nav className="sticky top-0 z-50 w-full border-b border-rule bg-paper/90 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">

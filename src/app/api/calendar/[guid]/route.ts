@@ -39,7 +39,7 @@ async function findValidatedCollection(guid: string) {
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ guid: string }> }
-) {
+): Promise<NextResponse> {
   try {
     const { guid } = await params
 
@@ -174,7 +174,7 @@ export async function GET(
 export async function HEAD(
   request: NextRequest,
   { params }: { params: Promise<{ guid: string }> }
-) {
+): Promise<NextResponse> {
   try {
     const { guid } = await params
 

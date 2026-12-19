@@ -24,7 +24,7 @@ export function CalendarSourceRow({
   canRemove,
   error,
   showEnabled = false,
-}: CalendarSourceRowProps) {
+}: CalendarSourceRowProps): React.JSX.Element {
   // Field ids come from useId rather than row.id: row ids are time-based and
   // differ between server and client render, which would break hydration.
   const fieldId = useId()

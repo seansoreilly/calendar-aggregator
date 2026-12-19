@@ -18,7 +18,7 @@ export const metadata = {
   alternates: { canonical: '/privacy' },
 }
 
-export default function PrivacyPage() {
+export default function PrivacyPage(): React.JSX.Element {
   return (
     <div className="mx-auto max-w-2xl space-y-14 px-5 py-16 sm:px-8">
       {/* Header */}

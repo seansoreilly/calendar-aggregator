@@ -18,7 +18,7 @@ interface CreateCollectionResponse {
   managementToken?: string
 }
 
-export default function CreateCollectionForm() {
+export default function CreateCollectionForm(): React.JSX.Element {
   const [name, setName] = useState('')
   const [customId, setCustomId] = useState('')
   const [calendars, setCalendars] = useState<CalendarRow[]>([

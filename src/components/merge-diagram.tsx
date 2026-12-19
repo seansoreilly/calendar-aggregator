@@ -39,7 +39,7 @@ const MERGED = [
   { text: 'END:VCALENDAR', muted: true },
 ]
 
-export function MergeDiagram() {
+export function MergeDiagram(): React.JSX.Element {
   return (
     <div
       className="grid gap-6 sm:gap-8 md:grid-cols-[1fr_auto_1fr] md:items-stretch"

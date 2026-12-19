@@ -13,7 +13,7 @@ export default async function ManageCollectionPage({
   params,
 }: {
   params: Promise<{ guid: string }>
-}) {
+}): Promise<React.JSX.Element> {
   const { guid } = await params
 
   return (

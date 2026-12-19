@@ -52,7 +52,7 @@ function Row({
   )
 }
 
-export default function LiveStatus() {
+export default function LiveStatus(): React.JSX.Element {
   const [healthData, setHealthData] = useState<HealthData | null>(null)
   const [loading, setLoading] = useState(true)
 
