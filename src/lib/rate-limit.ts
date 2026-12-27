@@ -174,6 +174,13 @@ export const collectionReadLimiter = new RateLimiter({
   windowMs: 60_000,
 })
 
+// Source checks (GET /api/collections/[guid]/status): default 10 per minute per
+// IP. Each one makes the server fetch up to 25 source calendars.
+export const collectionStatusLimiter = new RateLimiter({
+  limit: readEnvInt('RATE_LIMIT_STATUS_PER_MIN', 10),
+  windowMs: 60_000,
+})
+
 // Collection mutations (PUT/DELETE /api/collections/[guid]): default 30 per
 // minute per IP. Caps token-guessing attempts and DB load from unauthenticated
 // callers (each attempt costs a database read before the token is checked).

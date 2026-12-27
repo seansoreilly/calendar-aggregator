@@ -14,7 +14,7 @@ import Link from 'next/link'
 export const metadata = {
   title: 'Privacy & Security Policy | Calendar Aggregator',
   description:
-    'How Calendar Aggregator handles your data: no accounts, no event storage, no advertising. Calendar URLs and collection metadata only, secured with HTTPS.',
+    'How Calendar Aggregator handles your data: no accounts, no advertising, and only a short-lived encrypted copy of each source. Calendar URLs and collection metadata only, secured with HTTPS.',
   alternates: { canonical: '/privacy' },
 }
 
@@ -57,8 +57,9 @@ export default function PrivacyPage(): React.JSX.Element {
               &#10003;
             </span>
             <span>
-              <strong className="text-ink">No event storage</strong> &ndash;
-              calendar events are fetched on-demand and never stored
+              <strong className="text-ink">No permanent event storage</strong>{' '}
+              &ndash; events are fetched on demand; an encrypted copy is kept
+              for up to 7 days in case a source goes down
             </span>
           </li>
           <li className="flex items-start gap-3">
@@ -141,6 +142,15 @@ export default function PrivacyPage(): React.JSX.Element {
               your calendar URLs contain authentication tokens (common with
               Google Calendar), those tokens are stored as part of the URL.
             </div>
+            <p>
+              <strong className="text-ink">Temporary copies of events:</strong>{' '}
+              each time a source calendar loads, we keep an encrypted copy of it
+              in a temporary cache for up to 7 days. If that source stops
+              loading, subscribers see the copy, so events don&apos;t disappear.
+              Each successful load replaces it, and it is deleted automatically.
+              Copies are not saved in our database. This started on 27 December
+              2026.
+            </p>
           </div>
         </section>
 
@@ -160,8 +170,8 @@ export default function PrivacyPage(): React.JSX.Element {
               </span>
               <span>
                 <strong className="text-ink">Your calendar events</strong>{' '}
-                &ndash; events are fetched in real-time and immediately returned
-                to your client
+                &ndash; not permanently, and never in our database (see
+                temporary copies above)
               </span>
             </li>
             <li className="flex items-start gap-2">
@@ -210,6 +220,8 @@ export default function PrivacyPage(): React.JSX.Element {
             </p>
             <p>
               To opt out in this browser, open{' '}
+              {/* A full page load: the opt-out runs before Google Analytics does. */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a href="/?notrack=1" className="text-ink underline">
                 this link
               </a>{' '}
@@ -269,7 +281,8 @@ export default function PrivacyPage(): React.JSX.Element {
                   04
                 </span>
                 <span>
-                  Event data is immediately discarded &ndash; nothing is cached
+                  The combined result isn&apos;t saved. An encrypted copy of
+                  each source is kept for up to 7 days as a fallback
                 </span>
               </li>
             </ol>

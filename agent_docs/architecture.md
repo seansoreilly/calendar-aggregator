@@ -4,12 +4,13 @@ Routes, library modules, and the two request flows. Read this before touching an
 
 ## API routes
 
-| Route                                    | Handler                                   | Notes                                                                                                         |
-| ---------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `POST /api/collections`                  | `src/app/api/collections/route.ts:27`     | Create. No GET is exported, so listing returns 405. Rate limited.                                             |
-| `GET/PUT/DELETE /api/collections/[guid]` | `src/app/api/collections/[guid]/route.ts` | GET at `:40` (source URLs masked without the token), PUT at `:85`, DELETE at `:169`. PUT/DELETE need a token. |
-| `GET/HEAD /api/calendar/[guid]`          | `src/app/api/calendar/[guid]/route.ts`    | The iCal feed. GET at `:40`, HEAD at `:198`. Rate limited, ETag/304.                                          |
-| `GET /api/health`                        | `src/app/api/health/route.ts:5`           | Reports Supabase connection status via `getSupabaseHealth`.                                                   |
+| Route                                    | Handler                                          | Notes                                                                                                         |
+| ---------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `POST /api/collections`                  | `src/app/api/collections/route.ts:27`            | Create. No GET is exported, so listing returns 405. Rate limited.                                             |
+| `GET/PUT/DELETE /api/collections/[guid]` | `src/app/api/collections/[guid]/route.ts`        | GET at `:40` (source URLs masked without the token), PUT at `:85`, DELETE at `:169`. PUT/DELETE need a token. |
+| `GET /api/collections/[guid]/status`     | `src/app/api/collections/[guid]/status/route.ts` | Owner only. Fetches every source now and reports which fail. Rate limited.                                    |
+| `GET/HEAD /api/calendar/[guid]`          | `src/app/api/calendar/[guid]/route.ts`           | The iCal feed. GET at `:40`, HEAD at `:198`. Rate limited, ETag/304.                                          |
+| `GET /api/health`                        | `src/app/api/health/route.ts:5`                  | Reports Supabase connection status via `getSupabaseHealth`.                                                   |
 
 Feed query params: `timeout` (`parseCalendarTimeout`, `src/lib/calendar-response.ts:64`) and the date window `start`/`end` (`YYYY-MM-DD`) or `past`/`future` (`<n>d|w|m|y`) (`parseCalendarDateRange`, `src/lib/calendar-response.ts:163`). See [ical-processing.md](ical-processing.md) for how the window is applied.
 

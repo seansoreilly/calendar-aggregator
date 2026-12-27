@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -12,7 +12,11 @@ import {
   Save,
   Trash2,
 } from 'lucide-react'
-import { PublicCollectionResponse } from '../types/calendar'
+import {
+  PublicCollectionResponse,
+  SourceStatus,
+  SourceStatusResponse,
+} from '../types/calendar'
 import {
   CalendarRow,
   ADDED_SOURCE_COLOR,
@@ -40,6 +44,7 @@ function sourceToRow(
 }
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error'
+type CheckState = 'idle' | 'checking' | 'done' | 'error'
 
 export default function ManageCollectionForm({
   guid,
@@ -57,6 +62,36 @@ export default function ManageCollectionForm({
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [urlsMasked, setUrlsMasked] = useState(false)
   const [copied, copyFeedUrl] = useCopyToClipboard()
+  const [checkState, setCheckState] = useState<CheckState>('idle')
+  // Keyed by row id, so a status stays with its source when rows are removed.
+  const [statuses, setStatuses] = useState<Record<string, SourceStatus>>({})
+
+  const checkSources = useCallback(
+    async (rows: CalendarRow[], bearer: string): Promise<void> => {
+      setCheckState('checking')
+      setStatuses({})
+      try {
+        const response = await fetch(`/api/collections/${guid}/status`, {
+          headers: { Authorization: `Bearer ${bearer}` },
+        })
+        if (!response.ok) {
+          setCheckState('error')
+          return
+        }
+        const { sources }: SourceStatusResponse = await response.json()
+        const next: Record<string, SourceStatus> = {}
+        rows.forEach((row, index) => {
+          const status = sources[index]
+          if (status) next[row.id] = status
+        })
+        setStatuses(next)
+        setCheckState('done')
+      } catch {
+        setCheckState('error')
+      }
+    },
+    [guid]
+  )
 
   useEffect(() => {
     const stored = window.localStorage.getItem(tokenStorageKey(guid))
@@ -99,9 +134,14 @@ export default function ManageCollectionForm({
 
         setName(data.name)
         setDescription(data.description || '')
-        setCalendars(data.calendars.map(sourceToRow))
+        const rows = data.calendars.map(sourceToRow)
+        setCalendars(rows)
         setUrlsMasked(data.urlsMasked === true)
         setLoadState('ready')
+        // Unmasked URLs mean the stored token is valid, so this is the owner.
+        if (storedToken && data.urlsMasked === false) {
+          void checkSources(rows, storedToken)
+        }
       } catch {
         if (!cancelled) setLoadState('error')
       }
@@ -112,7 +152,7 @@ export default function ManageCollectionForm({
     return () => {
       cancelled = true
     }
-  }, [guid, reloadKey])
+  }, [guid, reloadKey, checkSources])
 
   const handleTokenChange = (value: string): void => {
     setToken(value)
@@ -141,6 +181,12 @@ export default function ManageCollectionForm({
     field: keyof CalendarRow,
     value: string | boolean
   ): void => {
+    // The status describes the saved URL, not the one being typed.
+    const id = calendars[index]?.id
+    if (field === 'url' && id && statuses[id]) {
+      const { [id]: _edited, ...rest } = statuses
+      setStatuses(rest)
+    }
     const next = [...calendars]
     next[index] = { ...next[index], [field]: value } as CalendarRow
     setCalendars(next)
@@ -191,8 +237,10 @@ export default function ManageCollectionForm({
       const data: PublicCollectionResponse = await response.json()
       setName(data.name)
       setDescription(data.description || '')
-      setCalendars(data.calendars.map(sourceToRow))
+      const rows = data.calendars.map(sourceToRow)
+      setCalendars(rows)
       setUrlsMasked(false)
+      void checkSources(rows, token)
       setSuccessMessage('Changes saved.')
     } catch (err: unknown) {
       const message =
@@ -238,6 +286,19 @@ export default function ManageCollectionForm({
     } finally {
       setIsDeleting(false)
     }
+  }
+
+  const failingCount = calendars.filter(
+    cal => statuses[cal.id]?.state === 'failing'
+  ).length
+  const checkMessage: Record<CheckState, string> = {
+    idle: '',
+    checking: 'Checking that each source loads…',
+    done:
+      failingCount === 0
+        ? 'All enabled sources are loading.'
+        : `${failingCount} ${failingCount === 1 ? 'source is' : 'sources are'} not loading.`,
+    error: 'Could not check the sources. Reload the page to try again.',
   }
 
   const feedUrl =
@@ -397,6 +458,13 @@ export default function ManageCollectionForm({
             </button>
           </div>
 
+          <p
+            role="status"
+            className={`text-sm ${checkMessage[checkState] ? 'mt-3' : ''} ${failingCount > 0 ? 'text-today' : 'text-graphite'}`}
+          >
+            {checkMessage[checkState]}
+          </p>
+
           {urlsMasked && (
             <p className="mt-3 text-sm text-graphite">
               Source links are partly hidden (…) because no management token was
@@ -415,6 +483,7 @@ export default function ManageCollectionForm({
                 onRemove={removeCalendar}
                 canRemove={calendars.length > 1}
                 showEnabled
+                status={statuses[cal.id]}
               />
             ))}
           </div>
