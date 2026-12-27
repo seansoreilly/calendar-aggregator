@@ -14,7 +14,7 @@ import Link from 'next/link'
 export const metadata = {
   title: 'Privacy & Security Policy | Calendar Aggregator',
   description:
-    'How Calendar Aggregator handles your data: no accounts, no event storage, no tracking. Calendar URLs and collection metadata only, secured with HTTPS.',
+    'How Calendar Aggregator handles your data: no accounts, no event storage, no advertising. Calendar URLs and collection metadata only, secured with HTTPS.',
   alternates: { canonical: '/privacy' },
 }
 
@@ -66,8 +66,9 @@ export default function PrivacyPage(): React.JSX.Element {
               &#10003;
             </span>
             <span>
-              <strong className="text-ink">No cookies or tracking</strong>{' '}
-              &ndash; no analytics, no advertising, no third-party scripts
+              <strong className="text-ink">No advertising</strong> &ndash; we
+              use Google Analytics to count visits and feed requests, never your
+              calendar contents, links or IDs
             </span>
           </li>
           <li className="flex items-start gap-3">
@@ -177,20 +178,44 @@ export default function PrivacyPage(): React.JSX.Element {
                 &times;
               </span>
               <span>
-                <strong className="text-ink">Usage analytics</strong> &ndash; no
-                tracking pixels, no Google Analytics, no third-party scripts
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="text-ink" aria-hidden="true">
-                &times;
-              </span>
-              <span>
-                <strong className="text-ink">Cookies</strong> &ndash; we
-                don&apos;t set any cookies
+                <strong className="text-ink">
+                  Calendar details in analytics
+                </strong>{' '}
+                &ndash; calendar IDs, links and event contents are never sent to
+                Google Analytics
               </span>
             </li>
           </ul>
+        </section>
+
+        {/* Analytics */}
+        <section className="space-y-4">
+          <div className="flex items-center gap-3 border-b border-ink pb-2">
+            <Eye className="h-4 w-4 text-ink" aria-hidden="true" />
+            <h2 className="font-display text-sm font-bold uppercase tracking-[0.14em] text-ink">
+              Analytics and cookies
+            </h2>
+          </div>
+          <div className="space-y-4 text-sm leading-relaxed text-graphite">
+            <p>
+              We use Google Analytics to count page visits and actions such as
+              creating a collection. It sets its own cookies in your browser. It
+              does not run on the page where you manage a collection.
+            </p>
+            <p>
+              Our server also tells Google Analytics when a combined feed is
+              requested, with the number of events and sources and whether any
+              failed. To count active calendars, each one is given a scrambled
+              number that can&apos;t be turned back into its ID.
+            </p>
+            <p>
+              To opt out in this browser, open{' '}
+              <a href="/?notrack=1" className="text-ink underline">
+                this link
+              </a>{' '}
+              once.
+            </p>
+          </div>
         </section>
 
         {/* How Data Flows */}

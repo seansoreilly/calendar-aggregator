@@ -32,6 +32,15 @@ const GoogleAnalytics = ({
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
           // Only report production traffic; localhost and previews stay out of GA.
+          // ?notrack=1 keeps this browser out of GA, ?notrack=0 undoes it.
+          try {
+            var notrack = new URLSearchParams(location.search).get('notrack');
+            if (notrack === '1') localStorage.setItem('notrack', '1');
+            if (notrack === '0') localStorage.removeItem('notrack');
+            if (localStorage.getItem('notrack') === '1') window['ga-disable-${GA_MEASUREMENT_ID}'] = true;
+          } catch (e) {}
+          // The id in a manage URL is the calendar's access key, so GA never runs there.
+          if (navigator.webdriver || location.pathname.indexOf('/manage/') === 0) window['ga-disable-${GA_MEASUREMENT_ID}'] = true;
           if (${JSON.stringify(PRODUCTION_HOSTNAMES)}.indexOf(location.hostname) !== -1) {
             gtag('js', new Date());
             gtag('config', '${GA_MEASUREMENT_ID}', {
