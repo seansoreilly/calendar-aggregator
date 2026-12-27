@@ -92,3 +92,60 @@ describe('server trackEvent', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
+
+describe('server trackEvent secret and client id', () => {
+  const GUID = '11111111-2222-4333-8444-555555555555'
+
+  const sentRequest = (
+    params: Parameters<typeof trackEvent>
+  ): { url: URL; clientId: string; body: string } => {
+    afterMock.mockReset()
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(null)))
+    vi.stubGlobal('fetch', fetchMock)
+    trackEvent(...params)
+    void afterCallback()()
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      { body: string },
+    ]
+    const { client_id: clientId } = JSON.parse(init.body) as {
+      client_id: string
+    }
+    return { url: new URL(url), clientId, body: init.body }
+  }
+
+  // Production lost every event from May to December 2026 to this.
+  it.each([
+    'test-secret\n',
+    'test-secret\r\n',
+    'test-secret\\n',
+    ' test-secret ',
+  ])('sends a clean api_secret when the stored value is %j', stored => {
+    vi.stubEnv('GA_API_SECRET', stored)
+    const { url } = sentRequest(['calendar_feed_retrieved', {}])
+    expect(url.searchParams.get('api_secret')).toBe('test-secret')
+  })
+
+  it('sends nothing when the secret is only whitespace', () => {
+    vi.stubEnv('GA_API_SECRET', '\n')
+    trackEvent('calendar_feed_retrieved', {})
+    expect(afterMock).not.toHaveBeenCalled()
+  })
+
+  it('uses one stable client id per calendar without revealing the guid', () => {
+    const first = sentRequest(['calendar_feed_retrieved', {}, GUID])
+    const again = sentRequest(['calendar_feed_retrieved', {}, GUID])
+    const other = sentRequest(['calendar_feed_retrieved', {}, 'other-id'])
+
+    expect(first.clientId).toMatch(/^\d+\.\d+$/)
+    expect(again.clientId).toBe(first.clientId)
+    expect(other.clientId).not.toBe(first.clientId)
+    expect(first.body).not.toContain(GUID)
+  })
+
+  it('treats custom ids that differ only in case as the same calendar', () => {
+    expect(sentRequest(['e', {}, 'My-Cal']).clientId).toBe(
+      sentRequest(['e', {}, 'my-cal']).clientId
+    )
+  })
+})

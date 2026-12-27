@@ -17,6 +17,9 @@ vi.mock('../../lib/ical-combiner', () => ({
   combineICalFeeds: vi.fn(),
 }))
 
+vi.mock('../../lib/analytics', () => ({ trackEvent: vi.fn() }))
+
+import { trackEvent } from '../../lib/analytics'
 import { findCollectionByGuidInDatabase } from '../../lib/supabase'
 import { combineICalFeeds } from '../../lib/ical-combiner'
 
@@ -385,6 +388,31 @@ describe('GET /api/calendar/[guid]', () => {
       const body = await response.text()
       expect(body).toContain('BEGIN:VCALENDAR')
     })
+  })
+
+  describe('analytics', () => {
+    it.each([
+      ['a full response', undefined, 200, 0],
+      ['a 304', { 'If-None-Match': computeICalETag(MOCK_ICAL) }, 304, 1],
+    ])(
+      'counts %s as a retrieved feed, without the guid in the params',
+      async (_label, headers, status, notModified) => {
+        vi.mocked(trackEvent).mockClear()
+        mockFind.mockResolvedValue(BASE_COLLECTION)
+        mockCombine.mockResolvedValue(makeCombineResult())
+        const { request, params } = makeRequest('test-guid', undefined, headers)
+        const response = await GET(request, { params })
+
+        expect(response.status).toBe(status)
+        expect(trackEvent).toHaveBeenCalledTimes(1)
+        const [name, eventParams, guid] =
+          vi.mocked(trackEvent).mock.calls[0] ?? []
+        expect(name).toBe('calendar_feed_retrieved')
+        expect(eventParams).toMatchObject({ not_modified: notModified })
+        expect(JSON.stringify(eventParams)).not.toContain('test-guid')
+        expect(guid).toBe('test-guid')
+      }
+    )
   })
 
   describe('partial and total failure', () => {

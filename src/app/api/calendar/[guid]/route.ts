@@ -79,10 +79,7 @@ export async function GET(
     try {
       const collection = await findValidatedCollection(guid)
       if (!collection) {
-        trackEvent('calendar_feed_error', {
-          collection_id: guid,
-          error_type: 'not_found',
-        })
+        trackEvent('calendar_feed_error', { error_type: 'not_found' })
         return NextResponse.json(
           { error: 'Calendar collection not found' },
           { status: 404 }
@@ -91,10 +88,11 @@ export async function GET(
 
       const enabledCalendars = collection.calendars.filter(cal => cal.enabled)
       if (enabledCalendars.length === 0) {
-        trackEvent('calendar_feed_error', {
-          collection_id: guid,
-          error_type: 'no_enabled_calendars',
-        })
+        trackEvent(
+          'calendar_feed_error',
+          { error_type: 'no_enabled_calendars' },
+          guid
+        )
         return NextResponse.json(
           { error: 'No enabled calendars in collection' },
           { status: 404 }
@@ -118,10 +116,11 @@ export async function GET(
         )
       }
       if (combineResult.status === 'failed') {
-        trackEvent('calendar_feed_error', {
-          collection_id: guid,
-          error_type: 'combine_failed',
-        })
+        trackEvent(
+          'calendar_feed_error',
+          { error_type: 'combine_failed' },
+          guid
+        )
       }
 
       // Conditional GET: if the client already holds this exact feed (by strong
@@ -130,24 +129,29 @@ export async function GET(
       // saves the client re-downloading and re-parsing the unchanged feed.
       const etag = computeICalETag(combineResult.icalContent)
       const ifNoneMatch = request.headers.get('If-None-Match')
-      if (ifNoneMatch && ifNoneMatch === etag) {
+      const notModified = ifNoneMatch !== null && ifNoneMatch === etag
+
+      // Before the 304 return: a client that revalidates is still an active
+      // calendar.
+      trackEvent(
+        'calendar_feed_retrieved',
+        {
+          events_count: combineResult.eventsCount,
+          calendars_count: combineResult.calendarsProcessed,
+          partial: combineResult.status === 'ok' ? 0 : 1,
+          not_modified: notModified ? 1 : 0,
+        },
+        guid
+      )
+
+      if (notModified) {
         return createCalendarNotModifiedResponse(etag)
       }
-
-      trackEvent('calendar_feed_retrieved', {
-        collection_id: guid,
-        events_count: combineResult.eventsCount,
-        calendars_count: combineResult.calendarsProcessed,
-        partial: combineResult.status === 'ok' ? 0 : 1,
-      })
 
       return createCalendarSuccessResponse(collection, combineResult)
     } catch (error) {
       if (isCalendarCollectionError(error)) {
-        trackEvent('calendar_feed_error', {
-          collection_id: guid,
-          error_type: 'collection_error',
-        })
+        trackEvent('calendar_feed_error', { error_type: 'collection_error' })
         return errorResponse(error, false)
       }
       throw error
