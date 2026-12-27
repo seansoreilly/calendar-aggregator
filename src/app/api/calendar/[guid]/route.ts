@@ -139,6 +139,7 @@ export async function GET(
           events_count: combineResult.eventsCount,
           calendars_count: combineResult.calendarsProcessed,
           partial: combineResult.status === 'ok' ? 0 : 1,
+          stale_sources: combineResult.staleSources,
           not_modified: notModified ? 1 : 0,
         },
         guid

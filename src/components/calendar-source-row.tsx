@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { Trash2 } from 'lucide-react'
 import { CalendarRow, FIELD_CLASS } from '../lib/collection-form'
+import { SourceStatus } from '../types/calendar'
 
 interface CalendarSourceRowProps {
   row: CalendarRow
@@ -14,6 +15,20 @@ interface CalendarSourceRowProps {
   canRemove: boolean
   error?: string | undefined
   showEnabled?: boolean
+  status?: SourceStatus | undefined
+}
+
+const LAST_GOOD_FORMAT: Intl.DateTimeFormatOptions = {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+}
+
+function failureConsequence(lastGoodAt: string | null): string {
+  if (!lastGoodAt) {
+    return 'Its events are missing from the combined feed until it loads again.'
+  }
+  const when = new Date(lastGoodAt).toLocaleString(undefined, LAST_GOOD_FORMAT)
+  return `Subscribers still see its events as they were on ${when}, for up to 7 days.`
 }
 
 export function CalendarSourceRow({
@@ -24,6 +39,7 @@ export function CalendarSourceRow({
   canRemove,
   error,
   showEnabled = false,
+  status,
 }: CalendarSourceRowProps): React.JSX.Element {
   // Field ids come from useId rather than row.id: row ids are time-based and
   // differ between server and client render, which would break hydration.
@@ -105,6 +121,12 @@ export function CalendarSourceRow({
           {error && (
             <p id={`${urlFieldId}-error`} className="mt-1.5 text-xs text-today">
               {error}
+            </p>
+          )}
+          {status?.state === 'failing' && (
+            <p className="mt-1.5 text-xs text-today">
+              <strong>Not loading.</strong> {status.error}.{' '}
+              {failureConsequence(status.lastGoodAt)}
             </p>
           )}
         </div>

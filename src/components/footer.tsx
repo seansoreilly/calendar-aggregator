@@ -31,6 +31,12 @@ export function Footer(): React.JSX.Element {
 
         <div className="flex items-center gap-6">
           <Link
+            href="/setup"
+            className="inline-flex min-h-11 items-center text-sm text-graphite transition-colors hover:text-ink"
+          >
+            Setup
+          </Link>
+          <Link
             href="/privacy"
             className="inline-flex min-h-11 items-center text-sm text-graphite transition-colors hover:text-ink"
           >

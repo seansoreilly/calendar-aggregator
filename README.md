@@ -11,7 +11,7 @@ Combine multiple iCal calendar feeds into a single subscription URL. Works with 
 3. Save the management token shown after creation
 4. Subscribe to the generated URL in any calendar app
 
-When your calendar app fetches the feed, events are pulled from all sources, deduplicated by UID, and returned as a single `.ics` file. Only the collection metadata (name, source URLs) is stored; event data is never saved, though combined feed responses may be served from the CDN cache for up to 5 minutes.
+When your calendar app fetches the feed, events are pulled from all sources, deduplicated by UID, and returned as a single `.ics` file. Only the collection metadata (name, source URLs) is stored; event data is never saved to it. An encrypted copy of each source is kept in a temporary cache for up to 7 days and served if that source stops loading, and combined feed responses may be served from the CDN cache for up to 5 minutes.
 
 Collections can be edited later at `/manage/{guid}` using the management token.
 
@@ -148,7 +148,7 @@ Without Supabase configured, collections fall back to in-memory storage (lost on
 
 ## Privacy
 
-Calendar event data is never stored. See the [Privacy Policy](https://www.calendar-aggregator.online/privacy) for details.
+Calendar event data is never stored in the database; an encrypted copy of each source is kept in a temporary cache for up to 7 days as a fallback. See the [Privacy Policy](https://www.calendar-aggregator.online/privacy) for details.
 
 ## License
 

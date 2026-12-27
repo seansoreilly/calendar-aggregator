@@ -299,6 +299,14 @@ export default function CreateCollectionForm(): React.JSX.Element {
                 Manage collection
               </a>
             )}
+            <a
+              href="/setup"
+              target="_blank"
+              rel="noopener"
+              className="border border-ink px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
+            >
+              Add it to your calendar
+            </a>
             <button
               onClick={resetForm}
               className="px-5 py-2.5 text-sm font-semibold text-graphite transition-colors hover:text-ink"

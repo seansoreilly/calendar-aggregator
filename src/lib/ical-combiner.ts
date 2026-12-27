@@ -8,6 +8,7 @@ import {
   SOURCE_FETCH_CONCURRENCY,
   mapSettledWithConcurrency,
 } from './concurrency'
+import { loadSourceSnapshot, saveSourceSnapshotLater } from './source-snapshot'
 
 /** Maximum total events across all sources before truncation. */
 const MAX_TOTAL_EVENTS = 50_000
@@ -386,7 +387,13 @@ function deduplicateTimezones(timezones: string[]): string[] {
 }
 
 type FetchResult =
-  { success: true; content: string } | { success: false; error: string }
+  | { success: true; content: string }
+  | {
+      success: false
+      error: string
+      /** Last good copy to serve instead, when there is one. */
+      stale?: { content: string; savedAt: string }
+    }
 
 /**
  * Fetch calendar data as raw iCal content via the shared, size-capped fetch
@@ -403,9 +410,16 @@ async function fetchRawICalContent(
   const result = await fetchCalendarBody(calendar.url, { signal, timeoutMs })
 
   if (!result.ok) {
-    return { success: false, error: result.error }
+    const snapshot = await loadSourceSnapshot(calendar.url)
+    if (!snapshot) return { success: false, error: result.error }
+    return {
+      success: false,
+      error: result.error,
+      stale: { content: snapshot.body, savedAt: snapshot.savedAt },
+    }
   }
 
+  saveSourceSnapshotLater(calendar.url, result.body)
   return { success: true, content: result.body }
 }
 
@@ -415,10 +429,13 @@ async function fetchRawICalContent(
  * Contract (see `result.status` — the tri-state the route branches on):
  *  - `status === 'ok'`      ⟺  every enabled source fetched OK
  *    (`success === true`, `errors.length === 0`) → route serves HTTP 200.
- *  - `status === 'partial'` ⟺  `calendarsProcessed > 0` with a non-empty
- *    `icalContent` and at least one failed source → route serves HTTP 206.
- *  - `status === 'failed'`  ⟺  `calendarsProcessed === 0` (no source could be
- *    fetched) → route serves HTTP 503.
+ *  - `status === 'partial'` ⟺  at least one source failed, and another source or
+ *    a failed source's last good copy supplied content.
+ *  - `status === 'failed'`  ⟺  no source could be fetched and none has a last
+ *    good copy, so the feed is empty.
+ * The route serves HTTP 200 for all three. A source served from its last good
+ * copy still counts as failed: it is in `errors` and `staleSources`, and not in
+ * `calendarsProcessed`.
  * `success` is retained for compatibility and equals `status === 'ok'`.
  *
  * `dateRange`, when given, drops events outside the window after dedup and
@@ -441,6 +458,7 @@ export async function combineICalFeeds(
     calendarsProcessed: 0,
     errors: [],
     warnings: [],
+    staleSources: 0,
   }
 
   if (!calendars || calendars.length === 0) {
@@ -485,30 +503,35 @@ export async function combineICalFeeds(
   fetchResults.forEach((fetchResult, index) => {
     const calendar = enabledCalendars[index]
 
+    const collect = (content: string): number => {
+      const events = extractComponentBlocks(content, 'VEVENT')
+      for (const event of events) allEvents.push(event)
+      for (const timezone of extractComponentBlocks(content, 'VTIMEZONE')) {
+        allTimezones.push(timezone)
+      }
+      return events.length
+    }
+
     if (fetchResult.status === 'fulfilled' && fetchResult.value.success) {
-      // Extract events and timezones from this calendar
-      const events = extractComponentBlocks(fetchResult.value.content, 'VEVENT')
-      const timezones = extractComponentBlocks(
-        fetchResult.value.content,
-        'VTIMEZONE'
-      )
-
-      allEvents.push(...events)
-      allTimezones.push(...timezones)
-
-      if (events.length === 0) {
+      if (collect(fetchResult.value.content) === 0) {
         result.warnings.push(
           `No events found in calendar: ${calendar?.name || 'Unknown'}`
         )
       }
     } else {
-      const errorMessage =
+      const failure =
         fetchResult.status === 'fulfilled' && !fetchResult.value.success
-          ? fetchResult.value.error || 'Unknown error'
-          : 'Promise rejected'
+          ? fetchResult.value
+          : { error: 'Promise rejected', stale: undefined }
 
+      let note = ''
+      if (failure.stale) {
+        collect(failure.stale.content)
+        result.staleSources++
+        note = ` (showing its last good copy from ${failure.stale.savedAt})`
+      }
       result.errors.push(
-        `Failed to fetch calendar "${calendar?.name || 'Unknown'}": ${errorMessage}`
+        `Failed to fetch calendar "${calendar?.name || 'Unknown'}": ${failure.error || 'Unknown error'}${note}`
       )
     }
   })
@@ -518,7 +541,7 @@ export async function combineICalFeeds(
     r => r.status === 'fulfilled' && r.value.success
   ).length
 
-  if (result.calendarsProcessed === 0) {
+  if (result.calendarsProcessed === 0 && result.staleSources === 0) {
     result.errors.push('No calendars could be fetched successfully')
     return result
   }
@@ -569,7 +592,7 @@ export async function combineICalFeeds(
   result.eventsCount = cappedEvents.length
 
   // success === true only when every enabled source was fetched without error.
-  // At this point calendarsProcessed > 0 (the zero case returned earlier), so
+  // At this point something was served (the empty case returned earlier), so
   // the outcome is either a clean 'ok' or a 'partial' (some sources errored).
   // The route serves HTTP 200 for every status; errors go in X-Calendar-Errors.
   result.success = result.errors.length === 0

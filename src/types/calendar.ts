@@ -31,8 +31,10 @@ export interface CalendarCollection {
 // iCal combiner result.
 // `status` is the explicit tri-state outcome of a combine:
 //   - 'ok'      → every enabled source fetched OK
-//   - 'partial' → some sources fetched, at least one failed
-//   - 'failed'  → no source could be fetched (icalContent is an empty VCALENDAR)
+//   - 'partial' → at least one source failed, but there is something to serve
+//                 (another source, or a failed source's last good copy)
+//   - 'failed'  → no source could be fetched and none has a last good copy
+//                 (icalContent is an empty VCALENDAR)
 // The feed route serves HTTP 200 for all three; failures are reported in the
 // X-Calendar-Errors header so a flaky source never breaks a subscription.
 // `success` is retained for compatibility and is equivalent to status === 'ok'.
@@ -46,6 +48,19 @@ export interface CombineResult {
   calendarsProcessed: number
   errors: string[]
   warnings: string[]
+  /** Failed sources whose last good copy was served instead. */
+  staleSources: number
+}
+
+/** Result of checking one source calendar for its owner. */
+export type SourceStatus =
+  | { state: 'ok' }
+  | { state: 'disabled' }
+  | { state: 'failing'; error: string; lastGoodAt: string | null }
+
+/** Statuses are in the same order as the collection's calendars. */
+export interface SourceStatusResponse {
+  sources: SourceStatus[]
 }
 
 /**

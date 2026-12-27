@@ -70,6 +70,7 @@ function makeCombineResult(
     calendarsProcessed: 1,
     errors: [],
     warnings: [],
+    staleSources: 0,
     ...overrides,
   }
 }
