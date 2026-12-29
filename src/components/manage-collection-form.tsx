@@ -25,7 +25,7 @@ import {
   tokenStorageKey,
 } from '../lib/collection-form'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
-import { CalendarSourceRow } from './calendar-source-row'
+import { CalendarSourceRow, formatReadTime } from './calendar-source-row'
 import { SubscribeButtons } from './subscribe-buttons'
 import { DownloadManagementDetails } from './download-management-details'
 
@@ -69,6 +69,7 @@ export default function ManageCollectionForm({
   const [checkState, setCheckState] = useState<CheckState>('idle')
   // Keyed by row id, so a status stays with its source when rows are removed.
   const [statuses, setStatuses] = useState<Record<string, SourceStatus>>({})
+  const [checkedAt, setCheckedAt] = useState<string | null>(null)
 
   const checkSources = useCallback(
     async (rows: CalendarRow[], bearer: string): Promise<void> => {
@@ -82,7 +83,9 @@ export default function ManageCollectionForm({
           setCheckState('error')
           return
         }
-        const { sources }: SourceStatusResponse = await response.json()
+        const { sources, checkedAt: at }: SourceStatusResponse =
+          await response.json()
+        setCheckedAt(at)
         const next: Record<string, SourceStatus> = {}
         rows.forEach((row, index) => {
           const status = sources[index]
@@ -475,6 +478,12 @@ export default function ManageCollectionForm({
           >
             {checkMessage[checkState]}
           </p>
+          {checkState === 'done' && checkedAt && (
+            <p className="mt-1 text-xs text-graphite">
+              Last checked {formatReadTime(checkedAt)}. Event counts are per
+              source, before duplicates and date filters.
+            </p>
+          )}
 
           {urlsMasked && (
             <p className="mt-3 text-sm text-graphite">

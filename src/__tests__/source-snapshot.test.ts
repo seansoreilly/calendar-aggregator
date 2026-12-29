@@ -164,6 +164,28 @@ describe('combined feed with a failing source', () => {
 })
 
 describe('checkSources', () => {
+  it('takes the time and event count of a failing source from one cached read', async () => {
+    vi.useFakeTimers({
+      now: new Date('2027-01-05T00:00:00Z'),
+      toFake: ['Date'],
+    })
+    await saveSourceSnapshot(URL_A, calendar('a-1', 'a-2', 'a-3'))
+    vi.setSystemTime(new Date('2027-01-06T00:00:00Z'))
+    upstream({ [URL_A]: null })
+    expect((await checkSources([source(URL_A)]))[0]).toMatchObject({
+      lastGoodAt: '2027-01-05T00:00:00.000Z',
+      eventCount: 3,
+    })
+  })
+
+  it('has no time or count for a source it holds no copy of', async () => {
+    upstream({ [URL_A]: null })
+    expect((await checkSources([source(URL_A)]))[0]).toMatchObject({
+      lastGoodAt: null,
+      eventCount: null,
+    })
+  })
+
   it('reports each source in order, with the time of the last good copy', async () => {
     await saveSourceSnapshot(URL_A, calendar('a-1'))
     upstream({ [URL_A]: null, [URL_B]: calendar('b-1') })
@@ -177,8 +199,13 @@ describe('checkSources', () => {
         state: 'failing',
         error: expect.stringContaining('Server error') as string,
         lastGoodAt: expect.stringMatching(/^\d{4}-/) as string,
+        eventCount: 1,
       },
-      { state: 'ok' },
+      {
+        state: 'ok',
+        lastGoodAt: expect.stringMatching(/^\d{4}-/) as string,
+        eventCount: 1,
+      },
       { state: 'disabled' },
     ])
   })

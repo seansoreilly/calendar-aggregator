@@ -43,8 +43,11 @@ export async function GET(
     }
     authorizeMutation(collection, request.headers.get('Authorization'))
 
+    const sources = await checkSources(collection.calendars)
+    // Stamped afterwards, so no source appears to be read after the check.
     const body: SourceStatusResponse = {
-      sources: await checkSources(collection.calendars),
+      checkedAt: new Date().toISOString(),
+      sources,
     }
     return NextResponse.json(body, {
       headers: { 'Cache-Control': 'private, no-store' },

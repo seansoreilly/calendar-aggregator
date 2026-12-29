@@ -23,12 +23,26 @@ const LAST_GOOD_FORMAT: Intl.DateTimeFormatOptions = {
   timeStyle: 'short',
 }
 
+export function formatReadTime(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, LAST_GOOD_FORMAT)
+}
+
 function failureConsequence(lastGoodAt: string | null): string {
   if (!lastGoodAt) {
     return 'Its events are missing from the combined feed until it loads again.'
   }
-  const when = new Date(lastGoodAt).toLocaleString(undefined, LAST_GOOD_FORMAT)
-  return `Subscribers still see its events as they were on ${when}, for up to 7 days.`
+  return `Subscribers still see its events as they were on ${formatReadTime(lastGoodAt)}, for up to 7 days.`
+}
+
+function lastReadSummary(
+  lastGoodAt: string | null,
+  eventCount: number | null
+): string {
+  if (!lastGoodAt || eventCount === null) {
+    return 'Last successful read: no copy held.'
+  }
+  const events = eventCount === 1 ? 'event' : 'events'
+  return `Last successful read: ${formatReadTime(lastGoodAt)}, ${eventCount} ${events}.`
 }
 
 export function CalendarSourceRow({
@@ -127,6 +141,11 @@ export function CalendarSourceRow({
             <p className="mt-1.5 text-xs text-today">
               <strong>Not loading.</strong> {status.error}.{' '}
               {failureConsequence(status.lastGoodAt)}
+            </p>
+          )}
+          {status && status.state !== 'disabled' && (
+            <p className="mt-1.5 text-xs text-graphite">
+              {lastReadSummary(status.lastGoodAt, status.eventCount)}
             </p>
           )}
         </div>
