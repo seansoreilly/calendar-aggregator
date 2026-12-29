@@ -26,6 +26,7 @@ import {
 } from '../lib/collection-form'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
 import { CalendarSourceRow } from './calendar-source-row'
+import { SubscribeButtons } from './subscribe-buttons'
 
 interface ManageCollectionFormProps {
   guid: string
@@ -386,6 +387,8 @@ export default function ManageCollectionForm({
             </button>
           </div>
         </div>
+
+        <SubscribeButtons feedUrl={feedUrl} />
 
         <div>
           <label

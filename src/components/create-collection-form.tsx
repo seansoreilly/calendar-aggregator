@@ -13,6 +13,7 @@ import {
 } from '../lib/collection-form'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
 import { CalendarSourceRow } from './calendar-source-row'
+import { SubscribeButtons } from './subscribe-buttons'
 import { ApiErrorBody } from '../types/calendar'
 
 interface CreateCollectionResponse {
@@ -244,6 +245,8 @@ export default function CreateCollectionForm(): React.JSX.Element {
             </p>
           </div>
 
+          <SubscribeButtons feedUrl={successUrl} />
+
           {successToken && (
             <div className="border-l-2 border-today pl-4">
               <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-today">
@@ -299,14 +302,6 @@ export default function CreateCollectionForm(): React.JSX.Element {
                 Manage collection
               </a>
             )}
-            <a
-              href="/setup"
-              target="_blank"
-              rel="noopener"
-              className="border border-ink px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
-            >
-              Add it to your calendar
-            </a>
             <button
               onClick={resetForm}
               className="px-5 py-2.5 text-sm font-semibold text-graphite transition-colors hover:text-ink"
