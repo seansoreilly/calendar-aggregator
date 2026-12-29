@@ -89,6 +89,35 @@ const GUIDES: Guide[] = [
   },
 ]
 
+/** Only behaviour the app has: see calendar-fetch, ical-combiner and the feed route. */
+const TROUBLESHOOTING: { title: string; items: string[] }[] = [
+  {
+    title: 'Events are missing',
+    items: [
+      'Open the subscription URL in a browser to get the combined calendar file. If your events are in it, your calendar app hasn’t updated yet.',
+      'Open your collection’s manage page with your management token. It checks each enabled source and shows its last successful read and how many events that supplied. A source that is switched off adds nothing.',
+      'If your subscription URL has “past”, “future”, “start” or “end” after a question mark, events outside that window are left out.',
+      'Events with the same ID in more than one source appear once.',
+      'A source that takes longer than 5 seconds is skipped unless a copy of it is held. For a slow but working source, add ?timeout=15000 to the subscription URL (30000 is the most; use & if the URL already has a ?).',
+    ],
+  },
+  {
+    title: 'Updates are slow',
+    items: [
+      'A combined feed response can be reused for up to 5 minutes.',
+      'After that, your calendar app decides when to fetch it again. See the notes for your app above: it can take many hours.',
+    ],
+  },
+  {
+    title: 'It has stopped updating',
+    items: [
+      'Check the manage page for sources that are not loading. A sharing link that was reset or removed has to be replaced there with the new one.',
+      'If a source stops loading, subscribers usually keep seeing its last good copy for up to 7 days. After that its events drop out until it loads again.',
+      'If the manage page says the collection was not found, it has been deleted or the ID is wrong. Create a new one and subscribe to its URL.',
+    ],
+  },
+]
+
 const LINK_CLASS = 'text-ink underline underline-offset-2 hover:text-today'
 const HEADING_CLASS =
   'border-b border-ink pb-2 font-display text-sm font-bold uppercase tracking-[0.14em] text-ink'
@@ -122,6 +151,14 @@ export default function SetupPage(): React.JSX.Element {
               </a>
             </li>
           ))}
+          <li>
+            <a
+              href="#troubleshooting"
+              className={`inline-flex min-h-11 items-center ${LINK_CLASS}`}
+            >
+              Troubleshooting
+            </a>
+          </li>
         </ul>
       </div>
 
@@ -163,22 +200,22 @@ export default function SetupPage(): React.JSX.Element {
         </section>
       ))}
 
-      <section>
-        <h2 className={HEADING_CLASS}>If events are missing</h2>
-        <ul className="mt-4 list-disc space-y-3 pl-5 text-sm leading-relaxed text-graphite">
-          <li>
-            Open the subscription URL in a browser. If your events are in the
-            file, your calendar app hasn&apos;t updated yet.
-          </li>
-          <li>
-            Open your collection&apos;s manage page with your management token.
-            It checks each source and shows any that aren&apos;t loading.
-          </li>
-          <li>
-            If a source stops loading, subscribers keep seeing its last good
-            copy for up to 7 days.
-          </li>
-        </ul>
+      <section id="troubleshooting" className="scroll-mt-24">
+        <h2 className={HEADING_CLASS}>Troubleshooting</h2>
+        {TROUBLESHOOTING.map(topic => (
+          <div key={topic.title} className="mt-6">
+            <h3 className="font-display text-sm font-bold text-ink">
+              {topic.title}
+            </h3>
+            <ul className="mt-3 list-disc space-y-3 pl-5 text-sm leading-relaxed text-graphite">
+              {topic.items.map(item => (
+                <li key={item} className="break-words">
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
     </div>
   )
