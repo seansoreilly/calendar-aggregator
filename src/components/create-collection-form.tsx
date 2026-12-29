@@ -14,6 +14,7 @@ import {
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
 import { CalendarSourceRow } from './calendar-source-row'
 import { SubscribeButtons } from './subscribe-buttons'
+import { DownloadManagementDetails } from './download-management-details'
 import { ApiErrorBody } from '../types/calendar'
 
 interface CreateCollectionResponse {
@@ -273,6 +274,12 @@ export default function CreateCollectionForm(): React.JSX.Element {
                 Copy this now — it is shown once. You need it to edit or delete
                 the collection.
               </p>
+              {successGuid && (
+                <DownloadManagementDetails
+                  guid={successGuid}
+                  token={successToken}
+                />
+              )}
             </div>
           )}
 
