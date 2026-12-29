@@ -5,6 +5,7 @@ import {
   errorResponse,
   isCalendarCollectionError,
   toCalendarCollectionError,
+  describeErrorForLog,
 } from '../../../../../lib/errors'
 import {
   clientKeyFromHeaders,
@@ -56,7 +57,7 @@ export async function GET(
     if (isCalendarCollectionError(error)) {
       return errorResponse(error, false)
     }
-    console.error('Error checking sources:', error)
+    console.error('Error checking sources:', describeErrorForLog(error))
     return errorResponse(
       toCalendarCollectionError(error, 'check_sources'),
       false

@@ -46,11 +46,11 @@ function assertNonEmptyString(
   messages: { required: string; empty: string }
 ): asserts value is string {
   if (!value || typeof value !== 'string') {
-    throw new ValidationError(messages.required, field, value)
+    throw new ValidationError(messages.required, field)
   }
 
   if (value.trim().length === 0) {
-    throw new ValidationError(messages.empty, field, value)
+    throw new ValidationError(messages.empty, field)
   }
 }
 
@@ -86,24 +86,21 @@ export function validateCustomId(customId: string): void {
   if (customId.length < 3) {
     throw new ValidationError(
       'Custom ID must be at least 3 characters long',
-      'customId',
-      customId
+      'customId'
     )
   }
 
   if (customId.length > 50) {
     throw new ValidationError(
       'Custom ID cannot exceed 50 characters',
-      'customId',
-      customId
+      'customId'
     )
   }
 
   if (!CUSTOM_ID_REGEX.test(customId)) {
     throw new ValidationError(
       'Custom ID can only contain letters, numbers, hyphens, and underscores',
-      'customId',
-      customId
+      'customId'
     )
   }
 
@@ -116,17 +113,12 @@ export function validateCustomId(customId: string): void {
   ) {
     throw new ValidationError(
       'Custom ID cannot start or end with hyphen or underscore',
-      'customId',
-      customId
+      'customId'
     )
   }
 
   if (RESERVED_CUSTOM_IDS.has(customId.toLowerCase())) {
-    throw new ValidationError(
-      'Custom ID cannot use reserved words',
-      'customId',
-      customId
-    )
+    throw new ValidationError('Custom ID cannot use reserved words', 'customId')
   }
 }
 
@@ -142,8 +134,7 @@ export function validateCollectionName(name: string): void {
   if (name.length > 255) {
     throw new ValidationError(
       'Collection name cannot exceed 255 characters',
-      'name',
-      name
+      'name'
     )
   }
 
@@ -152,8 +143,7 @@ export function validateCollectionName(name: string): void {
   if (CONTROL_CHAR_REGEX.test(name)) {
     throw new ValidationError(
       'Collection name must not contain control characters',
-      'name',
-      name
+      'name'
     )
   }
 }
@@ -164,18 +154,13 @@ export function validateCollectionName(name: string): void {
 export function validateCollectionDescription(description?: string): void {
   if (description !== undefined) {
     if (typeof description !== 'string') {
-      throw new ValidationError(
-        'Description must be a string',
-        'description',
-        description
-      )
+      throw new ValidationError('Description must be a string', 'description')
     }
 
     if (description.length > 1000) {
       throw new ValidationError(
         'Description cannot exceed 1000 characters',
-        'description',
-        description
+        'description'
       )
     }
 
@@ -184,8 +169,7 @@ export function validateCollectionDescription(description?: string): void {
     if (CONTROL_CHAR_REGEX.test(description)) {
       throw new ValidationError(
         'Description must not contain control characters',
-        'description',
-        description
+        'description'
       )
     }
   }
@@ -259,8 +243,7 @@ function validateSourceCount(calendars: unknown[]): void {
   if (calendars.length > MAX_SOURCES_PER_COLLECTION) {
     throw new ValidationError(
       `A collection can contain at most ${MAX_SOURCES_PER_COLLECTION} calendars`,
-      'calendars',
-      calendars.length
+      'calendars'
     )
   }
 }
@@ -278,18 +261,13 @@ export function assertNotSsrfTarget(url: string): void {
   const hostname = parsed.hostname.toLowerCase().replace(/\.+$/, '')
 
   if (BLOCKED_HOSTNAMES.has(hostname) || hostname.endsWith('.localhost')) {
-    throw new ValidationError(
-      'Calendar URL hostname is not permitted',
-      'url',
-      url
-    )
+    throw new ValidationError('Calendar URL hostname is not permitted', 'url')
   }
 
   if (isPrivateAddress(hostname)) {
     throw new ValidationError(
       'Calendar URL must not point to a private network address',
-      'url',
-      url
+      'url'
     )
   }
 }
@@ -299,7 +277,7 @@ export function assertNotSsrfTarget(url: string): void {
  */
 export function validateCalendarSourceUrl(url: string): void {
   if (!url || typeof url !== 'string') {
-    throw new ValidationError('Calendar source URL is required', 'url', url)
+    throw new ValidationError('Calendar source URL is required', 'url')
   }
 
   try {
@@ -307,18 +285,13 @@ export function validateCalendarSourceUrl(url: string): void {
     if (!['http:', 'https:', 'webcal:'].includes(parsedUrl.protocol)) {
       throw new ValidationError(
         'Calendar source URL must use HTTP, HTTPS, or webcal protocol',
-        'url',
-        url
+        'url'
       )
     }
     assertNotSsrfTarget(url)
   } catch (error) {
     if (error instanceof ValidationError) throw error
-    throw new ValidationError(
-      'Calendar source URL is not a valid URL',
-      'url',
-      url
-    )
+    throw new ValidationError('Calendar source URL is not a valid URL', 'url')
   }
 }
 
@@ -341,11 +314,7 @@ export function validateCreateCollectionRequest(
   }
 
   if (!request.calendars || !Array.isArray(request.calendars)) {
-    throw new ValidationError(
-      'Calendars array is required',
-      'calendars',
-      request.calendars
-    )
+    throw new ValidationError('Calendars array is required', 'calendars')
   }
 
   validateSourceCount(request.calendars)
@@ -356,8 +325,7 @@ export function validateCreateCollectionRequest(
     if (!cal.url || !cal.name) {
       throw new ValidationError(
         `Calendar ${index + 1}: URL and name are required`,
-        `calendars[${index}]`,
-        cal
+        `calendars[${index}]`
       )
     }
 
@@ -368,16 +336,14 @@ export function validateCreateCollectionRequest(
       if (!(error instanceof ValidationError)) throw error
       throw new ValidationError(
         error.message.replace(/^Validation failed: /, ''),
-        `calendars[${index}].url`,
-        cal.url
+        `calendars[${index}].url`
       )
     }
 
     if (cal.name.trim().length === 0) {
       throw new ValidationError(
         `Calendar ${index + 1}: Name cannot be empty`,
-        `calendars[${index}].name`,
-        cal.name
+        `calendars[${index}].name`
       )
     }
   })
@@ -411,8 +377,7 @@ export function validateCollectionUpdateRequest(
     if (!Array.isArray(request.calendars) || request.calendars.length === 0) {
       throw new ValidationError(
         'Calendars must be a non-empty array',
-        'calendars',
-        request.calendars
+        'calendars'
       )
     }
 
@@ -423,8 +388,7 @@ export function validateCollectionUpdateRequest(
       if (!cal?.url || !cal?.name) {
         throw new ValidationError(
           `Calendar ${index + 1}: URL and name are required`,
-          `calendars[${index}]`,
-          cal
+          `calendars[${index}]`
         )
       }
 
@@ -433,8 +397,7 @@ export function validateCollectionUpdateRequest(
       if (cal.name.trim().length === 0) {
         throw new ValidationError(
           `Calendar ${index + 1}: Name cannot be empty`,
-          `calendars[${index}].name`,
-          cal.name
+          `calendars[${index}].name`
         )
       }
     })

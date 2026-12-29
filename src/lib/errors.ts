@@ -37,11 +37,9 @@ export class CollectionNotFoundError extends CalendarCollectionError {
 }
 
 export class ValidationError extends CalendarCollectionError {
-  constructor(message: string, field?: string, value?: unknown) {
-    super(`Validation failed: ${message}`, 'VALIDATION_ERROR', 400, {
-      field,
-      value,
-    })
+  // The rejected value is deliberately not kept: it can be a secret source URL.
+  constructor(message: string, field?: string) {
+    super(`Validation failed: ${message}`, 'VALIDATION_ERROR', 400, { field })
     this.name = 'ValidationError'
   }
 }
@@ -72,6 +70,20 @@ export class DatabaseOperationError extends CalendarCollectionError {
     )
     this.name = 'DatabaseOperationError'
   }
+}
+
+/** Replace any web address in text bound for the logs. */
+export function redactUrls(text: string): string {
+  return text.replace(/\b(?:https?|webcal):\/\/[^\s'"]+/gi, '[url]')
+}
+
+/**
+ * An error as one safe log string. Never log the object itself: `details` can
+ * hold a database row, including source URLs.
+ */
+export function describeErrorForLog(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown error'
+  return redactUrls(error.stack ?? `${error.name}: ${error.message}`)
 }
 
 /**

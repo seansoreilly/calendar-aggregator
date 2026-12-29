@@ -19,6 +19,7 @@ import {
   errorResponse,
   isCalendarCollectionError,
   toCalendarCollectionError,
+  describeErrorForLog,
 } from '../../../../lib/errors'
 import {
   authorizeMutation,
@@ -88,7 +89,7 @@ export async function GET(
       urlsMasked: true,
     })
   } catch (error) {
-    console.error('Error fetching collection:', error)
+    console.error('Error fetching collection:', describeErrorForLog(error))
     const appError = toCalendarCollectionError(error, 'fetch_collection')
     return errorResponse(appError, false)
   }
@@ -179,7 +180,7 @@ export async function PUT(
     // Never expose the management token on the update response.
     return NextResponse.json(stripManagementToken(updatedCollection))
   } catch (error) {
-    console.error('Error updating collection:', error)
+    console.error('Error updating collection:', describeErrorForLog(error))
     const appError = toCalendarCollectionError(error, 'update_collection')
     return errorResponse(appError, false)
   }
@@ -245,7 +246,7 @@ export async function DELETE(
       guid,
     })
   } catch (error) {
-    console.error('Error deleting collection:', error)
+    console.error('Error deleting collection:', describeErrorForLog(error))
     const appError = toCalendarCollectionError(error, 'delete_collection')
     return errorResponse(appError, false)
   }
