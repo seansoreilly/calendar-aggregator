@@ -13,6 +13,8 @@ import {
 } from '../lib/collection-form'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
 import { CalendarSourceRow } from './calendar-source-row'
+import { SubscribeButtons } from './subscribe-buttons'
+import { DownloadManagementDetails } from './download-management-details'
 import { ApiErrorBody } from '../types/calendar'
 
 interface CreateCollectionResponse {
@@ -82,20 +84,36 @@ export default function CreateCollectionForm(): React.JSX.Element {
    * API. Each entry looks like "Calendar 2 (My Cal): reason" and is matched
    * back to its row by 1-based position.
    */
-  const applyCalendarValidationErrors = (details: string[]) => {
+  const applyCalendarValidationErrors = (
+    details: string[],
+    sent: CalendarRow[]
+  ) => {
     const errorsByIndex: Record<string, string> = {}
     details.forEach(detail => {
-      const match = detail.match(/^Calendar (\d+)[^:]*:\s*(.*)$/)
+      // The name is matched greedily: it may itself contain a colon.
+      const match = detail.match(/^Calendar (\d+)(?: \(.*\))?:\s*(.*)$/)
       const rowNumber = match?.[1]
       if (match && rowNumber) {
         const rowIndex = parseInt(rowNumber, 10) - 1
-        const row = calendars[rowIndex]
+        const row = sent[rowIndex]
         if (row) {
           errorsByIndex[row.id] = match[2] || detail
         }
       }
     })
     setCalendarErrors(errorsByIndex)
+    reportUnusable(Object.keys(errorsByIndex))
+  }
+
+  /** Name the rows at fault next to the submit button. */
+  const reportUnusable = (rowIds: string[]) => {
+    const names = calendars.flatMap((row, index) =>
+      rowIds.includes(row.id) ? [`calendar ${index + 1} (${row.name})`] : []
+    )
+    if (names.length === 0) return
+    setError(
+      `Could not use ${names.join(', ')}. See the note under its address.`
+    )
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -106,7 +124,8 @@ export default function CreateCollectionForm(): React.JSX.Element {
     setCalendarErrors({})
     setSuccessUrl(null)
 
-    const calendarCount = calendars.filter(c => c.url && c.name).length
+    const sent = calendars.filter(c => c.url && c.name)
+    const calendarCount = sent.length
 
     try {
       const response = await fetch('/api/collections', {
@@ -115,13 +134,11 @@ export default function CreateCollectionForm(): React.JSX.Element {
         body: JSON.stringify({
           name,
           customId: customId || undefined,
-          calendars: calendars
-            .filter(c => c.url && c.name)
-            .map(({ url, name: calName, color }) => ({
-              url,
-              name: calName,
-              color,
-            })),
+          calendars: sent.map(({ url, name: calName, color }) => ({
+            url,
+            name: calName,
+            color,
+          })),
         }),
       })
 
@@ -142,7 +159,25 @@ export default function CreateCollectionForm(): React.JSX.Element {
           Array.isArray(data?.details) &&
           data.details.every((d: unknown) => typeof d === 'string')
         ) {
-          applyCalendarValidationErrors(data.details)
+          applyCalendarValidationErrors(data.details, sent)
+          trackEvent('collection_creation_failed', {
+            error_type: 'calendar_validation',
+          })
+          return
+        }
+
+        // Address checks name their row in `details.field` instead.
+        const field = (data?.details as { field?: unknown } | undefined)?.field
+        const rowNumber =
+          typeof field === 'string'
+            ? /^calendars\[(\d+)\]\.url$/.exec(field)?.[1]
+            : undefined
+        const row =
+          rowNumber === undefined ? undefined : sent[Number(rowNumber)]
+        if (row) {
+          const reason = (data?.error ?? '').replace(/^Validation failed: /, '')
+          setCalendarErrors({ [row.id]: `${reason}.` })
+          reportUnusable([row.id])
           trackEvent('collection_creation_failed', {
             error_type: 'calendar_validation',
           })
@@ -244,6 +279,8 @@ export default function CreateCollectionForm(): React.JSX.Element {
             </p>
           </div>
 
+          <SubscribeButtons feedUrl={successUrl} />
+
           {successToken && (
             <div className="border-l-2 border-today pl-4">
               <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-today">
@@ -270,6 +307,12 @@ export default function CreateCollectionForm(): React.JSX.Element {
                 Copy this now — it is shown once. You need it to edit or delete
                 the collection.
               </p>
+              {successGuid && (
+                <DownloadManagementDetails
+                  guid={successGuid}
+                  token={successToken}
+                />
+              )}
             </div>
           )}
 
@@ -299,14 +342,6 @@ export default function CreateCollectionForm(): React.JSX.Element {
                 Manage collection
               </a>
             )}
-            <a
-              href="/setup"
-              target="_blank"
-              rel="noopener"
-              className="border border-ink px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
-            >
-              Add it to your calendar
-            </a>
             <button
               onClick={resetForm}
               className="px-5 py-2.5 text-sm font-semibold text-graphite transition-colors hover:text-ink"

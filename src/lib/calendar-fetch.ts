@@ -10,6 +10,7 @@
  * count events, which is an OOM risk on a hostile or very large source.
  */
 
+import { redactUrls } from './errors'
 import { safeFetch } from './safe-fetch'
 
 /** Default per-source byte ceiling (25MB) — matches the combiner's historic cap. */
@@ -206,7 +207,7 @@ export async function fetchCalendarBody(
     // internal hostnames. Log them server-side; give the client a fixed string.
     console.error(
       '[calendar-fetch] upstream fetch failed:',
-      error instanceof Error ? error.message : String(error)
+      redactUrls(error instanceof Error ? error.message : String(error))
     )
     return {
       ok: false,

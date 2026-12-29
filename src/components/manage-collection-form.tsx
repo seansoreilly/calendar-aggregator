@@ -25,7 +25,9 @@ import {
   tokenStorageKey,
 } from '../lib/collection-form'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
-import { CalendarSourceRow } from './calendar-source-row'
+import { CalendarSourceRow, formatReadTime } from './calendar-source-row'
+import { SubscribeButtons } from './subscribe-buttons'
+import { DownloadManagementDetails } from './download-management-details'
 
 interface ManageCollectionFormProps {
   guid: string
@@ -53,6 +55,8 @@ export default function ManageCollectionForm({
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [reloadKey, setReloadKey] = useState(0)
   const [token, setToken] = useState('')
+  // The token the server has accepted, so a mistyped one is never saved to file.
+  const [verifiedToken, setVerifiedToken] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [calendars, setCalendars] = useState<CalendarRow[]>([])
@@ -65,6 +69,7 @@ export default function ManageCollectionForm({
   const [checkState, setCheckState] = useState<CheckState>('idle')
   // Keyed by row id, so a status stays with its source when rows are removed.
   const [statuses, setStatuses] = useState<Record<string, SourceStatus>>({})
+  const [checkedAt, setCheckedAt] = useState<string | null>(null)
 
   const checkSources = useCallback(
     async (rows: CalendarRow[], bearer: string): Promise<void> => {
@@ -78,7 +83,9 @@ export default function ManageCollectionForm({
           setCheckState('error')
           return
         }
-        const { sources }: SourceStatusResponse = await response.json()
+        const { sources, checkedAt: at }: SourceStatusResponse =
+          await response.json()
+        setCheckedAt(at)
         const next: Record<string, SourceStatus> = {}
         rows.forEach((row, index) => {
           const status = sources[index]
@@ -140,6 +147,7 @@ export default function ManageCollectionForm({
         setLoadState('ready')
         // Unmasked URLs mean the stored token is valid, so this is the owner.
         if (storedToken && data.urlsMasked === false) {
+          setVerifiedToken(storedToken)
           void checkSources(rows, storedToken)
         }
       } catch {
@@ -240,6 +248,7 @@ export default function ManageCollectionForm({
       const rows = data.calendars.map(sourceToRow)
       setCalendars(rows)
       setUrlsMasked(false)
+      setVerifiedToken(token)
       void checkSources(rows, token)
       setSuccessMessage('Changes saved.')
     } catch (err: unknown) {
@@ -387,6 +396,8 @@ export default function ManageCollectionForm({
           </div>
         </div>
 
+        <SubscribeButtons feedUrl={feedUrl} />
+
         <div>
           <label
             htmlFor="management-token"
@@ -407,6 +418,9 @@ export default function ManageCollectionForm({
             Required to save or delete this collection. It was shown once when
             the collection was created.
           </p>
+          {token && token === verifiedToken && (
+            <DownloadManagementDetails guid={guid} token={token} />
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -464,6 +478,12 @@ export default function ManageCollectionForm({
           >
             {checkMessage[checkState]}
           </p>
+          {checkState === 'done' && checkedAt && (
+            <p className="mt-1 text-xs text-graphite">
+              Last checked {formatReadTime(checkedAt)}. Event counts are per
+              source, before duplicates and date filters.
+            </p>
+          )}
 
           {urlsMasked && (
             <p className="mt-3 text-sm text-graphite">

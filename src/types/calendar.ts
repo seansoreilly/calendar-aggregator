@@ -52,14 +52,25 @@ export interface CombineResult {
   staleSources: number
 }
 
-/** Result of checking one source calendar for its owner. */
+/**
+ * Result of checking one source calendar for its owner. `lastGoodAt` and
+ * `eventCount` always describe the same successful read: the one just made, or
+ * the cached last good copy. The count is before duplicates and date filters.
+ */
 export type SourceStatus =
-  | { state: 'ok' }
+  | { state: 'ok'; lastGoodAt: string; eventCount: number }
   | { state: 'disabled' }
-  | { state: 'failing'; error: string; lastGoodAt: string | null }
+  | {
+      state: 'failing'
+      error: string
+      lastGoodAt: string | null
+      eventCount: number | null
+    }
 
 /** Statuses are in the same order as the collection's calendars. */
 export interface SourceStatusResponse {
+  /** ISO time this check ran. */
+  checkedAt: string
   sources: SourceStatus[]
 }
 

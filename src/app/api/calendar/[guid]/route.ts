@@ -5,6 +5,7 @@ import { validateId } from '../../../../lib/validation'
 import {
   errorResponse,
   isCalendarCollectionError,
+  describeErrorForLog,
 } from '../../../../lib/errors'
 import {
   computeICalETag,
@@ -158,7 +159,10 @@ export async function GET(
       throw error
     }
   } catch (error) {
-    console.error('Error in calendar GUID endpoint:', error)
+    console.error(
+      'Error in calendar GUID endpoint:',
+      describeErrorForLog(error)
+    )
     trackEvent('calendar_feed_error', { error_type: 'internal_error' })
 
     return NextResponse.json(

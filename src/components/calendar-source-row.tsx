@@ -23,12 +23,26 @@ const LAST_GOOD_FORMAT: Intl.DateTimeFormatOptions = {
   timeStyle: 'short',
 }
 
+export function formatReadTime(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, LAST_GOOD_FORMAT)
+}
+
 function failureConsequence(lastGoodAt: string | null): string {
   if (!lastGoodAt) {
     return 'Its events are missing from the combined feed until it loads again.'
   }
-  const when = new Date(lastGoodAt).toLocaleString(undefined, LAST_GOOD_FORMAT)
-  return `Subscribers still see its events as they were on ${when}, for up to 7 days.`
+  return `Subscribers still see its events as they were on ${formatReadTime(lastGoodAt)}, for up to 7 days.`
+}
+
+function lastReadSummary(
+  lastGoodAt: string | null,
+  eventCount: number | null
+): string {
+  if (!lastGoodAt || eventCount === null) {
+    return 'Last successful read: no copy held.'
+  }
+  const events = eventCount === 1 ? 'event' : 'events'
+  return `Last successful read: ${formatReadTime(lastGoodAt)}, ${eventCount} ${events}.`
 }
 
 export function CalendarSourceRow({
@@ -49,7 +63,7 @@ export function CalendarSourceRow({
   const enabledFieldId = `${fieldId}-enabled`
 
   return (
-    <div className="flex items-start gap-3 py-4">
+    <div className="flex items-start gap-2 py-4 sm:gap-3">
       <span
         className="mt-3.5 w-5 shrink-0 font-mono text-[11px] text-graphite"
         aria-hidden="true"
@@ -58,7 +72,8 @@ export function CalendarSourceRow({
       </span>
 
       <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex gap-2">
+        {/* Wraps on phones so the name keeps a usable width. */}
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
           <div className="relative shrink-0 focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ink">
             <div
               className="pointer-events-none h-full w-10 border border-rule"
@@ -72,7 +87,7 @@ export function CalendarSourceRow({
               className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             />
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-0">
             <label htmlFor={nameFieldId} className="sr-only">
               Calendar name
             </label>
@@ -89,7 +104,7 @@ export function CalendarSourceRow({
           {showEnabled && (
             <label
               htmlFor={enabledFieldId}
-              className="flex shrink-0 items-center gap-2 self-stretch border border-rule px-3 font-mono text-[11px] uppercase tracking-wider text-graphite"
+              className="flex min-h-11 shrink-0 items-center gap-2 self-stretch border border-rule px-3 font-mono text-[11px] uppercase tracking-wider text-graphite"
             >
               <input
                 id={enabledFieldId}
@@ -127,6 +142,11 @@ export function CalendarSourceRow({
             <p className="mt-1.5 text-xs text-today">
               <strong>Not loading.</strong> {status.error}.{' '}
               {failureConsequence(status.lastGoodAt)}
+            </p>
+          )}
+          {status && status.state !== 'disabled' && (
+            <p className="mt-1.5 text-xs text-graphite">
+              {lastReadSummary(status.lastGoodAt, status.eventCount)}
             </p>
           )}
         </div>

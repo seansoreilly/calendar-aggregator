@@ -33,7 +33,7 @@ beforeEach(() => {
   collectionStatusLimiter.reset()
   vi.mocked(checkSources)
     .mockReset()
-    .mockResolvedValue([{ state: 'ok' }])
+    .mockResolvedValue([{ state: 'disabled' }])
   vi.mocked(findCollectionByGuidInDatabase).mockResolvedValue(COLLECTION)
 })
 
@@ -42,7 +42,10 @@ describe('GET /api/collections/[guid]/status', () => {
     const response = await get(TOKEN)
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toContain('no-store')
-    expect(await response.json()).toEqual({ sources: [{ state: 'ok' }] })
+    expect(await response.json()).toEqual({
+      checkedAt: expect.stringMatching(/^\d{4}-/) as string,
+      sources: [{ state: 'disabled' }],
+    })
   })
 
   it.each([undefined, 'wrong-token'])(

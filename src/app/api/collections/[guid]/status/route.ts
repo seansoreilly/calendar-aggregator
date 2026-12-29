@@ -5,6 +5,7 @@ import {
   errorResponse,
   isCalendarCollectionError,
   toCalendarCollectionError,
+  describeErrorForLog,
 } from '../../../../../lib/errors'
 import {
   clientKeyFromHeaders,
@@ -43,8 +44,11 @@ export async function GET(
     }
     authorizeMutation(collection, request.headers.get('Authorization'))
 
+    const sources = await checkSources(collection.calendars)
+    // Stamped afterwards, so no source appears to be read after the check.
     const body: SourceStatusResponse = {
-      sources: await checkSources(collection.calendars),
+      checkedAt: new Date().toISOString(),
+      sources,
     }
     return NextResponse.json(body, {
       headers: { 'Cache-Control': 'private, no-store' },
@@ -53,7 +57,7 @@ export async function GET(
     if (isCalendarCollectionError(error)) {
       return errorResponse(error, false)
     }
-    console.error('Error checking sources:', error)
+    console.error('Error checking sources:', describeErrorForLog(error))
     return errorResponse(
       toCalendarCollectionError(error, 'check_sources'),
       false

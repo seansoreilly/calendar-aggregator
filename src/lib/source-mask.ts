@@ -70,7 +70,7 @@ export function resolveMaskedSourceUrls<T extends { url: string }>(
 
     if (match === -1) {
       throw new ValidationError(
-        `Calendar ${index + 1}: the URL is hidden (${cal.url}) and does not match a saved calendar. Enter the full URL.`,
+        `Calendar ${index + 1}: the URL is hidden and does not match a saved calendar. Enter the full URL.`,
         `calendars[${index}].url`
       )
     }

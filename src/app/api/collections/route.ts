@@ -9,6 +9,7 @@ import {
   errorResponse,
   isCalendarCollectionError,
   toCalendarCollectionError,
+  describeErrorForLog,
 } from '../../../lib/errors'
 import {
   buildCollectionRecord,
@@ -101,7 +102,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json(savedCollection, { status: 201 })
   } catch (error) {
-    console.error('Error creating collection:', error)
+    console.error('Error creating collection:', describeErrorForLog(error))
 
     // Use structured error handling
     if (isCalendarCollectionError(error)) {
