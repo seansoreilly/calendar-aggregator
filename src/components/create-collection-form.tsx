@@ -84,20 +84,36 @@ export default function CreateCollectionForm(): React.JSX.Element {
    * API. Each entry looks like "Calendar 2 (My Cal): reason" and is matched
    * back to its row by 1-based position.
    */
-  const applyCalendarValidationErrors = (details: string[]) => {
+  const applyCalendarValidationErrors = (
+    details: string[],
+    sent: CalendarRow[]
+  ) => {
     const errorsByIndex: Record<string, string> = {}
     details.forEach(detail => {
-      const match = detail.match(/^Calendar (\d+)[^:]*:\s*(.*)$/)
+      // The name is matched greedily: it may itself contain a colon.
+      const match = detail.match(/^Calendar (\d+)(?: \(.*\))?:\s*(.*)$/)
       const rowNumber = match?.[1]
       if (match && rowNumber) {
         const rowIndex = parseInt(rowNumber, 10) - 1
-        const row = calendars[rowIndex]
+        const row = sent[rowIndex]
         if (row) {
           errorsByIndex[row.id] = match[2] || detail
         }
       }
     })
     setCalendarErrors(errorsByIndex)
+    reportUnusable(Object.keys(errorsByIndex))
+  }
+
+  /** Name the rows at fault next to the submit button. */
+  const reportUnusable = (rowIds: string[]) => {
+    const names = calendars.flatMap((row, index) =>
+      rowIds.includes(row.id) ? [`calendar ${index + 1} (${row.name})`] : []
+    )
+    if (names.length === 0) return
+    setError(
+      `Could not use ${names.join(', ')}. See the note under its address.`
+    )
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -108,7 +124,8 @@ export default function CreateCollectionForm(): React.JSX.Element {
     setCalendarErrors({})
     setSuccessUrl(null)
 
-    const calendarCount = calendars.filter(c => c.url && c.name).length
+    const sent = calendars.filter(c => c.url && c.name)
+    const calendarCount = sent.length
 
     try {
       const response = await fetch('/api/collections', {
@@ -117,13 +134,11 @@ export default function CreateCollectionForm(): React.JSX.Element {
         body: JSON.stringify({
           name,
           customId: customId || undefined,
-          calendars: calendars
-            .filter(c => c.url && c.name)
-            .map(({ url, name: calName, color }) => ({
-              url,
-              name: calName,
-              color,
-            })),
+          calendars: sent.map(({ url, name: calName, color }) => ({
+            url,
+            name: calName,
+            color,
+          })),
         }),
       })
 
@@ -144,7 +159,25 @@ export default function CreateCollectionForm(): React.JSX.Element {
           Array.isArray(data?.details) &&
           data.details.every((d: unknown) => typeof d === 'string')
         ) {
-          applyCalendarValidationErrors(data.details)
+          applyCalendarValidationErrors(data.details, sent)
+          trackEvent('collection_creation_failed', {
+            error_type: 'calendar_validation',
+          })
+          return
+        }
+
+        // Address checks name their row in `details.field` instead.
+        const field = (data?.details as { field?: unknown } | undefined)?.field
+        const rowNumber =
+          typeof field === 'string'
+            ? /^calendars\[(\d+)\]\.url$/.exec(field)?.[1]
+            : undefined
+        const row =
+          rowNumber === undefined ? undefined : sent[Number(rowNumber)]
+        if (row) {
+          const reason = (data?.error ?? '').replace(/^Validation failed: /, '')
+          setCalendarErrors({ [row.id]: `${reason}.` })
+          reportUnusable([row.id])
           trackEvent('collection_creation_failed', {
             error_type: 'calendar_validation',
           })

@@ -361,7 +361,17 @@ export function validateCreateCollectionRequest(
       )
     }
 
-    validateCalendarSourceUrl(cal.url)
+    // Same message, but say which row it belongs to.
+    try {
+      validateCalendarSourceUrl(cal.url)
+    } catch (error) {
+      if (!(error instanceof ValidationError)) throw error
+      throw new ValidationError(
+        error.message.replace(/^Validation failed: /, ''),
+        `calendars[${index}].url`,
+        cal.url
+      )
+    }
 
     if (cal.name.trim().length === 0) {
       throw new ValidationError(

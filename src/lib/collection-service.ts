@@ -13,6 +13,7 @@ import {
   sanitizeCollectionDescription,
   sanitizeCollectionName,
 } from './validation'
+import { describeSourceProblem } from './source-problem'
 
 type CollectionCalendarInput = CreateCollectionRequest['calendars'][number]
 
@@ -49,7 +50,7 @@ async function checkCalendarInput(
     } else {
       return {
         kind: 'error',
-        message: `Calendar ${index + 1} (${calendarData.name}): ${validationResult.error}`,
+        message: `Calendar ${index + 1} (${calendarData.name}): ${describeSourceProblem(validationResult)}`,
       }
     }
   }
