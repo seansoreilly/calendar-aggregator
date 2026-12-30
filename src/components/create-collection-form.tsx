@@ -21,6 +21,7 @@ import { ApiErrorBody } from '../types/calendar'
 interface CreateCollectionResponse {
   guid: string
   managementToken?: string
+  unreadSources?: string[]
 }
 
 export default function CreateCollectionForm(): React.JSX.Element {
@@ -38,6 +39,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
   const [successUrl, setSuccessUrl] = useState<string | null>(null)
   const [successGuid, setSuccessGuid] = useState<string | null>(null)
   const [successToken, setSuccessToken] = useState<string | null>(null)
+  const [unreadSources, setUnreadSources] = useState<string[]>([])
   const [copied, copyToClipboard] = useCopyToClipboard()
   const [tokenCopied, copyTokenToClipboard] = useCopyToClipboard()
   const successHeading = useRef<HTMLHeadingElement>(null)
@@ -201,6 +203,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
       const url = `${window.location.origin}/api/calendar/${data.guid}`
       setSuccessUrl(url)
       setSuccessGuid(data.guid)
+      setUnreadSources(data.unreadSources ?? [])
       if (data.managementToken) {
         setSuccessToken(data.managementToken)
         storeToken(data.guid, data.managementToken)
@@ -262,6 +265,17 @@ export default function CreateCollectionForm(): React.JSX.Element {
         </div>
 
         <div className="space-y-8 p-6">
+          {unreadSources.length > 0 && (
+            <p
+              role="status"
+              className="border-l-2 border-today py-1 pl-4 text-sm text-today"
+            >
+              Could not read {unreadSources.join(', ')} yet: its server returned
+              an error. It is saved, but its events are missing until it loads.
+              Check it later on the manage page.
+            </p>
+          )}
+
           <div>
             <p className="font-mono text-[11px] uppercase tracking-wider text-graphite">
               Subscription URL

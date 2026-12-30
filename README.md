@@ -34,6 +34,8 @@ curl -X POST https://www.calendar-aggregator.online/api/collections \
 
 `customId` is optional — omit it to get an auto-generated UUID. `webcal://` URLs are converted to `https://` automatically.
 
+If a source's server answers with a 5xx error, the collection is still created and the response lists those source names in `unreadSources`.
+
 The response includes a `managementToken`. **It is returned only once** — save it. It is required to update or delete the collection and is never included in any later response.
 
 ### Feed visibility

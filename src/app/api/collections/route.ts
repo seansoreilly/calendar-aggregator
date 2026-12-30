@@ -48,8 +48,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       throw error
     }
 
-    const { calendars: processedCalendars, validationErrors } =
-      await processCalendarInputs(body.calendars)
+    const {
+      calendars: processedCalendars,
+      validationErrors,
+      unreadSources,
+    } = await processCalendarInputs(body.calendars)
 
     if (validationErrors.length > 0) {
       return NextResponse.json(
@@ -100,7 +103,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Save to database with fallback to memory
     const savedCollection = await saveCollectionToDatabase(newCollection)
 
-    return NextResponse.json(savedCollection, { status: 201 })
+    return NextResponse.json(
+      {
+        ...savedCollection,
+        ...(unreadSources.length > 0 ? { unreadSources } : {}),
+      },
+      { status: 201 }
+    )
   } catch (error) {
     console.error('Error creating collection:', describeErrorForLog(error))
 

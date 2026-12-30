@@ -20,10 +20,13 @@ type CollectionCalendarInput = CreateCollectionRequest['calendars'][number]
 export interface ProcessCalendarsResult {
   calendars: CalendarSource[]
   validationErrors: string[]
+  /** Names of sources kept although their server answered with an error. */
+  unreadSources: string[]
 }
 
 type CalendarCheck =
-  { kind: 'ok'; source: CalendarSource } | { kind: 'error'; message: string }
+  | { kind: 'ok'; source: CalendarSource; unread?: true }
+  | { kind: 'error'; message: string }
 
 /**
  * Validate a single calendar input by index. Kept per-index so the concurrent
@@ -47,6 +50,11 @@ async function checkCalendarInput(
       console.warn(
         `Warning for ${calendarData.name}: ${validationResult.error}`
       )
+      return {
+        kind: 'ok',
+        source: buildCalendarSource(calendarData, index),
+        unread: true,
+      }
     } else {
       return {
         kind: 'error',
@@ -77,10 +85,12 @@ export async function processCalendarInputs(
 
   const processedCalendars: CalendarSource[] = []
   const validationErrors: string[] = []
+  const unreadSources: string[] = []
 
   for (const check of checks) {
     if (check.kind === 'ok') {
       processedCalendars.push(check.source)
+      if (check.unread) unreadSources.push(check.source.name)
     } else {
       validationErrors.push(check.message)
     }
@@ -89,6 +99,7 @@ export async function processCalendarInputs(
   return {
     calendars: processedCalendars,
     validationErrors,
+    unreadSources,
   }
 }
 
