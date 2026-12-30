@@ -37,7 +37,7 @@ describe(HEADING, () => {
     expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('secret-token')
   })
 
-  it('forgets a deleted one and keeps one it cannot check', async () => {
+  it('hides a missing one, and never discards its token', async () => {
     window.localStorage.setItem(`${KEY}gone`, 't')
     window.localStorage.setItem(`${KEY}busy`, 't')
     stubApi({ gone: 404, busy: 503 })
@@ -46,7 +46,7 @@ describe(HEADING, () => {
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: /gone/ })).toBeNull()
     )
-    expect(window.localStorage.getItem(`${KEY}gone`)).toBeNull()
+    expect(window.localStorage.getItem(`${KEY}gone`)).toBe('t')
     expect(window.localStorage.getItem(`${KEY}busy`)).toBe('t')
   })
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { forgetToken, storedCollectionIds } from '../lib/collection-form'
+import { storedCollectionIds } from '../lib/collection-form'
 
 /** Each name is one read, and reads are rate limited. */
 const MAX_NAME_LOOKUPS = 10
@@ -29,7 +29,8 @@ export function DeviceCollections(): React.JSX.Element | null {
           `/api/collections/${encodeURIComponent(id)}`
         )
         if (response.status === 404) {
-          forgetToken(id)
+          // Hide it but keep the token: it cannot be recovered, and a server
+          // without its database also answers 404.
           if (!cancelled) {
             setCollections(list => list.filter(item => item.id !== id))
           }
