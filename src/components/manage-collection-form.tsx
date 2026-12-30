@@ -28,6 +28,7 @@ import {
 } from '../lib/collection-form'
 import { findRepeatedFeeds } from '../lib/source-link'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
+import { useUnsavedWarning } from '../lib/use-unsaved-warning'
 import { CalendarSourceRow, formatReadTime } from './calendar-source-row'
 import { SubscribeButtons } from './subscribe-buttons'
 import { DownloadManagementDetails } from './download-management-details'
@@ -46,6 +47,24 @@ function sourceToRow(
     color: source.color,
     enabled: source.enabled,
   }
+}
+
+/** What a save would send, without the row ids. */
+function editsKey(
+  name: string,
+  description: string,
+  rows: CalendarRow[]
+): string {
+  return JSON.stringify([
+    name,
+    description,
+    rows.map(({ url, name: rowName, color, enabled }) => [
+      url,
+      rowName,
+      color,
+      enabled,
+    ]),
+  ])
 }
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error'
@@ -75,6 +94,10 @@ export default function ManageCollectionForm({
   const [checkedAt, setCheckedAt] = useState<string | null>(null)
   // The rows as last loaded or saved, in the server's order.
   const savedRows = useRef<CalendarRow[]>([])
+  const [savedKey, setSavedKey] = useState<string | null>(null)
+  useUnsavedWarning(
+    savedKey !== null && savedKey !== editsKey(name, description, calendars)
+  )
 
   const checkSources = useCallback(
     async (rows: CalendarRow[], bearer: string): Promise<void> => {
@@ -149,6 +172,7 @@ export default function ManageCollectionForm({
         const rows = data.calendars.map(sourceToRow)
         setCalendars(rows)
         savedRows.current = rows
+        setSavedKey(editsKey(data.name, data.description || '', rows))
         setUrlsMasked(data.urlsMasked === true)
         setLoadState('ready')
         // Unmasked URLs mean the stored token is valid, so this is the owner.
@@ -200,6 +224,9 @@ export default function ManageCollectionForm({
         return match?.shown === row.url ? { ...row, url: match.url } : row
       }
       savedRows.current = savedRows.current.map(reveal)
+      setSavedKey(
+        editsKey(data.name, data.description || '', savedRows.current)
+      )
       setCalendars(current => current.map(reveal))
       setUrlsMasked(false)
       setVerifiedToken(bearer)
@@ -292,6 +319,7 @@ export default function ManageCollectionForm({
       const rows = data.calendars.map(sourceToRow)
       setCalendars(rows)
       savedRows.current = rows
+      setSavedKey(editsKey(data.name, data.description || '', rows))
       setUrlsMasked(false)
       setVerifiedToken(token)
       void checkSources(rows, token)
@@ -324,6 +352,7 @@ export default function ManageCollectionForm({
       }
 
       if (response.status === 404) {
+        setSavedKey(null)
         setLoadState('not-found')
         return
       }
@@ -334,6 +363,7 @@ export default function ManageCollectionForm({
       }
 
       forgetToken(guid)
+      setSavedKey(null)
       router.push('/')
     } catch {
       setError('Could not delete the collection. Try again.')

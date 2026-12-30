@@ -85,3 +85,49 @@ describe('pasting the token', () => {
     )
   })
 })
+
+describe('unsaved edits', () => {
+  const leave = (): { confirmed: number; followed: boolean } => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const link = document.createElement('a')
+    link.href = '/setup'
+    link.addEventListener('click', e => e.preventDefault())
+    const followed = vi.fn()
+    link.addEventListener('click', followed)
+    document.body.append(link)
+    fireEvent.click(link)
+    link.remove()
+    const result = {
+      confirmed: confirm.mock.calls.length,
+      followed: followed.mock.calls.length > 0,
+    }
+    confirm.mockRestore()
+    return result
+  }
+
+  const unload = (): boolean => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  it('asks before leaving, and stays if told to', async () => {
+    await open()
+    expect(leave()).toEqual({ confirmed: 0, followed: true })
+    expect(unload()).toBe(false)
+    fireEvent.change(field('Name'), { target: { value: 'Edited' } })
+    expect(leave()).toEqual({ confirmed: 1, followed: false })
+    expect(unload()).toBe(true)
+  })
+
+  it('does not ask after saving, or after only unlocking', async () => {
+    await open()
+    paste('good-token')
+    await waitFor(() => expect(field('Calendar URL').value).toBe(REAL))
+    expect(unload()).toBe(false)
+    fireEvent.change(field('Name'), { target: { value: 'Edited' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByText('Changes saved.')
+    expect(unload()).toBe(false)
+  })
+})
