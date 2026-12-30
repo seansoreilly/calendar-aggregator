@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CreateCollectionForm from '../../components/create-collection-form'
 
@@ -35,7 +41,7 @@ describe('after creating', () => {
     const scrolled = vi.fn()
     Element.prototype.scrollIntoView = scrolled
     const heading = await create()
-    expect(document.activeElement).toBe(heading)
+    await waitFor(() => expect(document.activeElement).toBe(heading))
     expect(scrolled).toHaveBeenCalled()
   })
 
