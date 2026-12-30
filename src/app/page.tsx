@@ -32,7 +32,7 @@ export default function HomePage(): React.JSX.Element {
       {/* Hero: the transformation, stated and then shown. */}
       <section className="grid gap-8 border-b border-rule py-6 md:py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:gap-16">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-graphite">
+          <p className="hidden font-mono text-xs uppercase tracking-[0.18em] text-graphite sm:block">
             iCal feed aggregator
           </p>
           <h1 className="mt-3 font-display text-[2.25rem] font-extrabold leading-[0.95] tracking-tightest text-ink sm:text-5xl sm:leading-none">
@@ -45,7 +45,7 @@ export default function HomePage(): React.JSX.Element {
             merges the events, and serves the result at a single address your
             calendar app can subscribe to.
           </p>
-          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-graphite">
+          <div className="mt-4 hidden flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-graphite sm:flex">
             <span>No account</span>
             <span aria-hidden="true" className="text-rule">
               /

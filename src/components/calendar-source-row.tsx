@@ -87,52 +87,6 @@ export function CalendarSourceRow({
       </span>
 
       <div className="min-w-0 flex-1 space-y-2">
-        {/* Wraps on phones so the name keeps a usable width. */}
-        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
-          <div className="relative shrink-0 focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ink">
-            <div
-              className="pointer-events-none h-full min-h-11 w-11 border border-rule"
-              style={{ backgroundColor: row.color }}
-            />
-            <input
-              type="color"
-              value={row.color}
-              onChange={e => onChange(index, 'color', e.target.value)}
-              aria-label={`Colour for ${row.name || 'calendar'}`}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-            />
-          </div>
-          <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-0">
-            <label htmlFor={nameFieldId} className="sr-only">
-              Calendar name
-            </label>
-            <input
-              id={nameFieldId}
-              type="text"
-              required
-              value={row.name}
-              onChange={e => onChange(index, 'name', e.target.value)}
-              placeholder="Calendar name"
-              className={FIELD_CLASS}
-            />
-          </div>
-          {showEnabled && (
-            <label
-              htmlFor={enabledFieldId}
-              className="flex min-h-11 shrink-0 items-center gap-2 self-stretch border border-rule px-3 font-mono text-[11px] uppercase tracking-wider text-graphite"
-            >
-              <input
-                id={enabledFieldId}
-                type="checkbox"
-                checked={row.enabled}
-                onChange={e => onChange(index, 'enabled', e.target.checked)}
-                className="h-4 w-4 accent-ink"
-              />
-              Enabled
-            </label>
-          )}
-        </div>
-
         <div>
           <label htmlFor={urlFieldId} className="sr-only">
             Calendar URL
@@ -180,6 +134,52 @@ export function CalendarSourceRow({
             <p className="mt-1.5 text-xs text-graphite">
               {lastReadSummary(status.lastGoodAt, status.eventCount)}
             </p>
+          )}
+        </div>
+
+        {/* Wraps on phones so the name keeps a usable width. */}
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <div className="relative shrink-0 focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ink">
+            <div
+              className="pointer-events-none h-full min-h-11 w-11 border border-rule"
+              style={{ backgroundColor: row.color }}
+            />
+            <input
+              type="color"
+              value={row.color}
+              onChange={e => onChange(index, 'color', e.target.value)}
+              aria-label={`Colour for ${row.name || 'calendar'}`}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </div>
+          <div className="min-w-0 flex-1 basis-[calc(100%-3.25rem)] sm:basis-0">
+            <label htmlFor={nameFieldId} className="sr-only">
+              Calendar name
+            </label>
+            <input
+              id={nameFieldId}
+              type="text"
+              required
+              value={row.name}
+              onChange={e => onChange(index, 'name', e.target.value)}
+              placeholder="Calendar name"
+              className={FIELD_CLASS}
+            />
+          </div>
+          {showEnabled && (
+            <label
+              htmlFor={enabledFieldId}
+              className="flex min-h-11 shrink-0 items-center gap-2 self-stretch border border-rule px-3 font-mono text-[11px] uppercase tracking-wider text-graphite"
+            >
+              <input
+                id={enabledFieldId}
+                type="checkbox"
+                checked={row.enabled}
+                onChange={e => onChange(index, 'enabled', e.target.checked)}
+                className="h-4 w-4 accent-ink"
+              />
+              Enabled
+            </label>
           )}
         </div>
       </div>

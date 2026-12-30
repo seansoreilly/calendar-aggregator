@@ -411,11 +411,6 @@ export default function CreateCollectionForm(): React.JSX.Element {
             </button>
           </div>
 
-          <p className="mt-2 text-xs text-graphite">
-            Colours only help you tell sources apart here. They don’t change
-            your calendar.
-          </p>
-
           <div className="divide-y divide-rule">
             {calendars.map((cal, index) => (
               <CalendarSourceRow
@@ -430,6 +425,10 @@ export default function CreateCollectionForm(): React.JSX.Element {
               />
             ))}
           </div>
+          <p className="mt-2 text-xs text-graphite">
+            Colours only help you tell sources apart here. They don’t change
+            your calendar.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
