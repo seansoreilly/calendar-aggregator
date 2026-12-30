@@ -1,12 +1,20 @@
 import { ConnectionTestResult } from './calendar-utils'
+import { describeWrongLink } from './source-link'
 
 /**
  * Why a calendar cannot be used and what to do about it, worded from what the
  * server actually saw. Anything unrecognised keeps the fetch error as it is.
  * Messages must never contain the URL, which is often secret.
  */
-export function describeSourceProblem(result: ConnectionTestResult): string {
+export function describeSourceProblem(
+  result: ConnectionTestResult,
+  url = ''
+): string {
   const { statusCode, contentType, error } = result
+
+  // A known web page address says more than whatever it answered with.
+  const wrongLink = statusCode === undefined ? null : describeWrongLink(url)
+  if (wrongLink) return wrongLink
 
   if (statusCode === 401 || statusCode === 403) {
     return 'This looks like a private link: the calendar server refused access. Copy the iCal address meant for sharing or subscribing from your calendar’s settings.'

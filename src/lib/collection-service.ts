@@ -50,7 +50,7 @@ async function checkCalendarInput(
     } else {
       return {
         kind: 'error',
-        message: `Calendar ${index + 1} (${calendarData.name}): ${describeSourceProblem(validationResult)}`,
+        message: `Calendar ${index + 1} (${calendarData.name}): ${describeSourceProblem(validationResult, calendarData.url)}`,
       }
     }
   }

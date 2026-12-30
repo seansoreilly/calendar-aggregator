@@ -1,8 +1,9 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { Trash2 } from 'lucide-react'
 import { CalendarRow, FIELD_CLASS } from '../lib/collection-form'
 import { SourceStatus } from '../types/calendar'
 import { FindLinkHelp } from './find-link-help'
+import { MISSING_SCHEME_MESSAGE, describeWrongLink } from '../lib/source-link'
 
 interface CalendarSourceRowProps {
   row: CalendarRow
@@ -62,6 +63,15 @@ export function CalendarSourceRow({
   const nameFieldId = `${fieldId}-name`
   const urlFieldId = `${fieldId}-url`
   const enabledFieldId = `${fieldId}-enabled`
+
+  const wrongLink = describeWrongLink(row.url)
+  const urlRef = useRef<HTMLInputElement>(null)
+  // The browser rejects a scheme-less address before submit; give it our words.
+  useEffect(() => {
+    urlRef.current?.setCustomValidity(
+      wrongLink === MISSING_SCHEME_MESSAGE ? wrongLink : ''
+    )
+  }, [wrongLink])
 
   return (
     <div className="flex items-start gap-2 py-4 sm:gap-3">
@@ -125,6 +135,7 @@ export function CalendarSourceRow({
           </label>
           <input
             id={urlFieldId}
+            ref={urlRef}
             type="url"
             required
             value={row.url}
@@ -137,6 +148,11 @@ export function CalendarSourceRow({
           {error && (
             <p id={`${urlFieldId}-error`} className="mt-1.5 text-xs text-today">
               {error}
+            </p>
+          )}
+          {wrongLink && wrongLink !== error && (
+            <p role="status" className="mt-1.5 text-xs text-today">
+              {wrongLink}
             </p>
           )}
           {index === 0 && <FindLinkHelp />}

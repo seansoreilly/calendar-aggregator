@@ -9,6 +9,7 @@ import {
 } from '../types/calendar'
 import { ValidationError } from './errors'
 import { isPrivateAddress } from './ip-ranges'
+import { MISSING_SCHEME_MESSAGE, describeWrongLink } from './source-link'
 
 export const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -291,7 +292,12 @@ export function validateCalendarSourceUrl(url: string): void {
     assertNotSsrfTarget(url)
   } catch (error) {
     if (error instanceof ValidationError) throw error
-    throw new ValidationError('Calendar source URL is not a valid URL', 'url')
+    throw new ValidationError(
+      describeWrongLink(url) === MISSING_SCHEME_MESSAGE
+        ? MISSING_SCHEME_MESSAGE.replace(/\.$/, '')
+        : 'Calendar source URL is not a valid URL',
+      'url'
+    )
   }
 }
 
