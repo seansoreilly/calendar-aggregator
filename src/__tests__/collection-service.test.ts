@@ -234,3 +234,18 @@ describe('processCalendarInputs', () => {
     expect(result.calendars[0]?.name).toBe('Flaky')
   })
 })
+
+describe('processCalendarInputs with an unreadable source', () => {
+  it('keeps a source that answers 5xx and names it', async () => {
+    vi.mocked(validateCalendarUrl).mockResolvedValueOnce({
+      isValid: false,
+      statusCode: 503,
+      error: 'Server error: Calendar server is temporarily unavailable',
+    })
+    const result = await processCalendarInputs([
+      { url: 'https://example.com/fake.ics', name: 'Footy club' },
+    ])
+    expect(result.calendars).toHaveLength(1)
+    expect(result.unreadSources).toEqual(['Footy club'])
+  })
+})

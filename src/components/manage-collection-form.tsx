@@ -22,7 +22,9 @@ import {
   ADDED_SOURCE_COLOR,
   FIELD_CLASS,
   createRowId,
-  tokenStorageKey,
+  forgetToken,
+  readStoredToken,
+  storeToken,
 } from '../lib/collection-form'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
 import { CalendarSourceRow, formatReadTime } from './calendar-source-row'
@@ -101,7 +103,7 @@ export default function ManageCollectionForm({
   )
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(tokenStorageKey(guid))
+    const stored = readStoredToken(guid)
     // Syncing from localStorage after mount is intentional: reading it in a
     // lazy initialiser would cause a server/client hydration mismatch.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -117,7 +119,7 @@ export default function ManageCollectionForm({
         // Send the stored token (if any) so the owner sees full source URLs;
         // without it the API returns them masked. Read localStorage directly:
         // the token state may not be synced yet on first load.
-        const storedToken = window.localStorage.getItem(tokenStorageKey(guid))
+        const storedToken = readStoredToken(guid)
         const response = await fetch(
           `/api/collections/${guid}`,
           storedToken
@@ -164,7 +166,7 @@ export default function ManageCollectionForm({
 
   const handleTokenChange = (value: string): void => {
     setToken(value)
-    window.localStorage.setItem(tokenStorageKey(guid), value)
+    storeToken(guid, value)
   }
 
   const addCalendar = (): void => {
@@ -288,7 +290,7 @@ export default function ManageCollectionForm({
         return
       }
 
-      window.localStorage.removeItem(tokenStorageKey(guid))
+      forgetToken(guid)
       router.push('/')
     } catch {
       setError('Could not delete the collection. Try again.')

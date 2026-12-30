@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus, Loader2, Copy, Check, KeyRound } from 'lucide-react'
 import { trackEvent } from '../lib/gtag'
 import {
@@ -9,7 +9,8 @@ import {
   FIELD_CLASS,
   PRIMARY_SOURCE_COLOR,
   createEmptyCalendarRow,
-  tokenStorageKey,
+  forgetToken,
+  storeToken,
 } from '../lib/collection-form'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
 import { CalendarSourceRow } from './calendar-source-row'
@@ -39,6 +40,14 @@ export default function CreateCollectionForm(): React.JSX.Element {
   const [successToken, setSuccessToken] = useState<string | null>(null)
   const [copied, copyToClipboard] = useCopyToClipboard()
   const [tokenCopied, copyTokenToClipboard] = useCopyToClipboard()
+  const successHeading = useRef<HTMLHeadingElement>(null)
+
+  // The panel replaces the form in place, leaving the page scrolled past it.
+  useEffect(() => {
+    if (!successUrl) return
+    successHeading.current?.focus({ preventScroll: true })
+    successHeading.current?.scrollIntoView?.({ block: 'start' })
+  }, [successUrl])
 
   const addCalendar = () => {
     setCalendars([
@@ -194,10 +203,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
       setSuccessGuid(data.guid)
       if (data.managementToken) {
         setSuccessToken(data.managementToken)
-        window.localStorage.setItem(
-          tokenStorageKey(data.guid),
-          data.managementToken
-        )
+        storeToken(data.guid, data.managementToken)
       }
       trackEvent('collection_created', {
         calendar_count: calendarCount,
@@ -233,6 +239,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
         return
       }
 
+      forgetToken(successGuid)
       resetForm()
       trackEvent('collection_deleted')
     } catch {
@@ -245,7 +252,11 @@ export default function CreateCollectionForm(): React.JSX.Element {
       <div className="border-2 border-ink bg-sheet">
         <div className="flex items-center gap-2 border-b border-rule px-6 py-3">
           <Check className="h-4 w-4 text-ink" aria-hidden="true" />
-          <h2 className="font-display text-sm font-bold uppercase tracking-[0.14em] text-ink">
+          <h2
+            ref={successHeading}
+            tabIndex={-1}
+            className="scroll-mt-24 font-display text-sm font-bold uppercase tracking-[0.14em] text-ink"
+          >
             Collection created
           </h2>
         </div>
