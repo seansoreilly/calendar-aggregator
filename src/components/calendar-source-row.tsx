@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Trash2 } from 'lucide-react'
 import { CalendarRow, FIELD_CLASS } from '../lib/collection-form'
 import { SourceStatus } from '../types/calendar'
+import { FindLinkHelp } from './find-link-help'
 
 interface CalendarSourceRowProps {
   row: CalendarRow
@@ -138,6 +139,7 @@ export function CalendarSourceRow({
               {error}
             </p>
           )}
+          {index === 0 && <FindLinkHelp />}
           {status?.state === 'failing' && (
             <p className="mt-1.5 text-xs text-today">
               <strong>Not loading.</strong> {status.error}.{' '}
