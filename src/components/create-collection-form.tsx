@@ -12,6 +12,7 @@ import {
   forgetToken,
   storeToken,
 } from '../lib/collection-form'
+import { findRepeatedFeeds } from '../lib/source-link'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
 import { CalendarSourceRow } from './calendar-source-row'
 import { SubscribeButtons } from './subscribe-buttons'
@@ -50,6 +51,8 @@ export default function CreateCollectionForm(): React.JSX.Element {
     successHeading.current?.focus({ preventScroll: true })
     successHeading.current?.scrollIntoView?.({ block: 'start' })
   }, [successUrl])
+
+  const repeats = findRepeatedFeeds(calendars.map(c => c.url))
 
   const addCalendar = () => {
     setCalendars([
@@ -418,6 +421,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
                 onRemove={removeCalendar}
                 canRemove={calendars.length > 1}
                 error={calendarErrors[cal.id]}
+                repeatOf={repeats[index]}
               />
             ))}
           </div>

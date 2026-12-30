@@ -18,6 +18,8 @@ interface CalendarSourceRowProps {
   error?: string | undefined
   showEnabled?: boolean
   status?: SourceStatus | undefined
+  /** 1-based position of an earlier row with the same feed. */
+  repeatOf?: number | undefined
 }
 
 const LAST_GOOD_FORMAT: Intl.DateTimeFormatOptions = {
@@ -56,6 +58,7 @@ export function CalendarSourceRow({
   error,
   showEnabled = false,
   status,
+  repeatOf,
 }: CalendarSourceRowProps): React.JSX.Element {
   // Field ids come from useId rather than row.id: row ids are time-based and
   // differ between server and client render, which would break hydration.
@@ -153,6 +156,12 @@ export function CalendarSourceRow({
           {wrongLink && wrongLink !== error && (
             <p role="status" className="mt-1.5 text-xs text-today">
               {wrongLink}
+            </p>
+          )}
+          {repeatOf && (
+            <p role="status" className="mt-1.5 text-xs text-today">
+              Same link as calendar {repeatOf}. Its events will only appear
+              once.
             </p>
           )}
           {index === 0 && <FindLinkHelp />}

@@ -26,6 +26,7 @@ import {
   readStoredToken,
   storeToken,
 } from '../lib/collection-form'
+import { findRepeatedFeeds } from '../lib/source-link'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
 import { CalendarSourceRow, formatReadTime } from './calendar-source-row'
 import { SubscribeButtons } from './subscribe-buttons'
@@ -168,6 +169,8 @@ export default function ManageCollectionForm({
     setToken(value)
     storeToken(guid, value)
   }
+
+  const repeats = findRepeatedFeeds(calendars.map(c => c.url))
 
   const addCalendar = (): void => {
     setCalendars([
@@ -506,6 +509,7 @@ export default function ManageCollectionForm({
                 canRemove={calendars.length > 1}
                 showEnabled
                 status={statuses[cal.id]}
+                repeatOf={repeats[index]}
               />
             ))}
           </div>
