@@ -120,6 +120,25 @@ function extractComponentBlocks(
 }
 
 /**
+ * A component's own content lines, unfolded (RFC 5545 §3.1). Lines belonging
+ * to nested components, such as a VALARM's UID, are left out. For reading
+ * only: blocks are always served as they arrived.
+ */
+function ownContentLines(blockContent: string): string[] {
+  const own: string[] = []
+  let depth = 0
+
+  for (const line of blockContent.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (trimmed.startsWith('BEGIN:')) depth++
+    else if (trimmed.startsWith('END:')) depth--
+    else if (depth === 1) own.push(line)
+  }
+
+  return own
+}
+
+/**
  * Extract the value of a property from a component block.
  * With `allowParams`, lines like `NAME;PARAM=X:value` also match; otherwise
  * only bare `NAME:value` lines do. Returns null when the property is absent.
@@ -130,8 +149,7 @@ function extractPropertyValue(
   allowParams = false
 ): string | null {
   const bareMarker = `${propertyName}:`
-  const lines = blockContent.split(/\r?\n/)
-  for (const line of lines) {
+  for (const line of ownContentLines(blockContent)) {
     if (
       allowParams ? line.startsWith(propertyName) : line.startsWith(bareMarker)
     ) {
