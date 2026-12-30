@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import LiveStatus from '../components/live-status'
 import CreateCollectionForm from '../components/create-collection-form'
+import { DeviceCollections } from '../components/device-collections'
 import { MergeDiagram } from '../components/merge-diagram'
 
 export const metadata: Metadata = {
@@ -63,6 +64,7 @@ export default function HomePage(): React.JSX.Element {
       {/* The form is the product. It gets the wide column. */}
       <section className="grid gap-12 py-6 md:py-8 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-7">
+          <DeviceCollections />
           <CreateCollectionForm />
         </div>
 
