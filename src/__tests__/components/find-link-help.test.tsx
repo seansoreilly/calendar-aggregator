@@ -22,6 +22,6 @@ describe('where do I find my link', () => {
     const links = screen
       .getAllByRole('link')
       .map(a => a.getAttribute('href') ?? '')
-    expect(links.filter(h => h.startsWith('https://support.'))).toHaveLength(3)
+    expect(links.filter(h => h.startsWith('https://support.'))).toHaveLength(4)
   })
 })

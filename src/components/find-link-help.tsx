@@ -5,34 +5,44 @@
 const GUIDES: {
   name: string
   steps: string
-  source?: { label: string; href: string }
+  sources?: { label: string; href: string }[]
 }[] = [
   {
     name: 'Google Calendar',
     steps:
       'On a computer: Settings, then your calendar under “Settings for my calendars”, then “Integrate calendar”. Copy “Secret address in iCal format”. Work or school accounts may hide it.',
-    source: {
-      label: 'Google Calendar Help',
-      href: 'https://support.google.com/calendar/answer/37648',
-    },
+    sources: [
+      {
+        label: 'Google Calendar Help',
+        href: 'https://support.google.com/calendar/answer/37648',
+      },
+    ],
   },
   {
     name: 'Apple iCloud',
     steps:
       'At icloud.com/calendar, point to the calendar, select the “i” button, turn on “Public Calendar” and copy the link. On iPhone: Calendar, Calendars, the “i” button, “Public Calendar”, then “Share Link”.',
-    source: {
-      label: 'Apple Support',
-      href: 'https://support.apple.com/en-au/guide/icloud/mm6b1a9479/icloud',
-    },
+    sources: [
+      {
+        label: 'Apple Support: iCloud.com',
+        href: 'https://support.apple.com/en-au/guide/icloud/mm6b1a9479/icloud',
+      },
+      {
+        label: 'Apple Support: iPhone',
+        href: 'https://support.apple.com/en-au/guide/iphone/iph7613c4fb/ios',
+      },
+    ],
   },
   {
     name: 'Outlook on the web',
     steps:
       'In Calendar: Settings, “Shared calendars”, then under “Publish a calendar” choose the calendar and level of detail, and select “Publish”. Copy the ICS link, not the HTML one.',
-    source: {
-      label: 'Microsoft Support',
-      href: 'https://support.microsoft.com/en-us/office/share-your-calendar-in-outlook-on-the-web-7ecef8ae-139c-40d9-bae2-a23977ee58d5',
-    },
+    sources: [
+      {
+        label: 'Microsoft Support',
+        href: 'https://support.microsoft.com/en-us/office/share-your-calendar-in-outlook-on-the-web-7ecef8ae-139c-40d9-bae2-a23977ee58d5',
+      },
+    ],
   },
   {
     name: 'School and club sites',
@@ -52,16 +62,17 @@ export function FindLinkHelp(): React.JSX.Element {
           <div key={guide.name}>
             <h4 className="font-display font-bold text-ink">{guide.name}</h4>
             <p className="mt-1">{guide.steps}</p>
-            {guide.source && (
+            {guide.sources?.map(source => (
               <a
-                href={guide.source.href}
+                key={source.href}
+                href={source.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center text-xs underline underline-offset-2 hover:text-today"
+                className="mr-4 inline-flex min-h-11 items-center text-xs underline underline-offset-2 hover:text-today"
               >
-                {guide.source.label}
+                {source.label}
               </a>
-            )}
+            ))}
           </div>
         ))}
         <p className="border-l-2 border-today pl-3">
