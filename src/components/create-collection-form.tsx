@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus, Loader2, Copy, Check, KeyRound } from 'lucide-react'
 import { trackEvent } from '../lib/gtag'
 import {
@@ -9,8 +9,10 @@ import {
   FIELD_CLASS,
   PRIMARY_SOURCE_COLOR,
   createEmptyCalendarRow,
-  tokenStorageKey,
+  forgetToken,
+  storeToken,
 } from '../lib/collection-form'
+import { findRepeatedFeeds } from '../lib/source-link'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
 import { CalendarSourceRow } from './calendar-source-row'
 import { SubscribeButtons } from './subscribe-buttons'
@@ -20,6 +22,7 @@ import { ApiErrorBody } from '../types/calendar'
 interface CreateCollectionResponse {
   guid: string
   managementToken?: string
+  unreadSources?: string[]
 }
 
 export default function CreateCollectionForm(): React.JSX.Element {
@@ -37,8 +40,19 @@ export default function CreateCollectionForm(): React.JSX.Element {
   const [successUrl, setSuccessUrl] = useState<string | null>(null)
   const [successGuid, setSuccessGuid] = useState<string | null>(null)
   const [successToken, setSuccessToken] = useState<string | null>(null)
+  const [unreadSources, setUnreadSources] = useState<string[]>([])
   const [copied, copyToClipboard] = useCopyToClipboard()
   const [tokenCopied, copyTokenToClipboard] = useCopyToClipboard()
+  const successHeading = useRef<HTMLHeadingElement>(null)
+
+  // The panel replaces the form in place, leaving the page scrolled past it.
+  useEffect(() => {
+    if (!successUrl) return
+    successHeading.current?.focus({ preventScroll: true })
+    successHeading.current?.scrollIntoView?.({ block: 'start' })
+  }, [successUrl])
+
+  const repeats = findRepeatedFeeds(calendars.map(c => c.url))
 
   const addCalendar = () => {
     setCalendars([
@@ -192,12 +206,10 @@ export default function CreateCollectionForm(): React.JSX.Element {
       const url = `${window.location.origin}/api/calendar/${data.guid}`
       setSuccessUrl(url)
       setSuccessGuid(data.guid)
+      setUnreadSources(data.unreadSources ?? [])
       if (data.managementToken) {
         setSuccessToken(data.managementToken)
-        window.localStorage.setItem(
-          tokenStorageKey(data.guid),
-          data.managementToken
-        )
+        storeToken(data.guid, data.managementToken)
       }
       trackEvent('collection_created', {
         calendar_count: calendarCount,
@@ -233,6 +245,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
         return
       }
 
+      forgetToken(successGuid)
       resetForm()
       trackEvent('collection_deleted')
     } catch {
@@ -245,12 +258,27 @@ export default function CreateCollectionForm(): React.JSX.Element {
       <div className="border-2 border-ink bg-sheet">
         <div className="flex items-center gap-2 border-b border-rule px-6 py-3">
           <Check className="h-4 w-4 text-ink" aria-hidden="true" />
-          <h2 className="font-display text-sm font-bold uppercase tracking-[0.14em] text-ink">
+          <h2
+            ref={successHeading}
+            tabIndex={-1}
+            className="scroll-mt-24 font-display text-sm font-bold uppercase tracking-[0.14em] text-ink"
+          >
             Collection created
           </h2>
         </div>
 
         <div className="space-y-8 p-6">
+          {unreadSources.length > 0 && (
+            <p
+              role="status"
+              className="border-l-2 border-today py-1 pl-4 text-sm text-today"
+            >
+              Could not read {unreadSources.join(', ')} yet: its server returned
+              an error. It is saved, but its events are missing until it loads.
+              Check it later on the manage page.
+            </p>
+          )}
+
           <div>
             <p className="font-mono text-[11px] uppercase tracking-wider text-graphite">
               Subscription URL
@@ -264,7 +292,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
                   copyToClipboard(successUrl)
                   trackEvent('feed_url_copied')
                 }}
-                className="shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
+                className="min-w-12 shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
                 aria-label="Copy subscription URL"
               >
                 {copied ? (
@@ -293,7 +321,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
                 </code>
                 <button
                   onClick={() => copyTokenToClipboard(successToken)}
-                  className="shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
+                  className="min-w-12 shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
                   aria-label="Copy management token"
                 >
                   {tokenCopied ? (
@@ -330,27 +358,27 @@ export default function CreateCollectionForm(): React.JSX.Element {
               href={successUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="bg-ink px-5 py-2.5 text-sm font-semibold text-paper transition-opacity hover:opacity-85"
+              className="inline-flex min-h-11 items-center bg-ink px-5 py-2.5 text-sm font-semibold text-paper transition-opacity hover:opacity-85"
             >
               Open the feed
             </a>
             {successGuid && (
               <a
                 href={`/manage/${successGuid}`}
-                className="border border-ink px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
+                className="inline-flex min-h-11 items-center border border-ink px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
               >
                 Manage collection
               </a>
             )}
             <button
               onClick={resetForm}
-              className="px-5 py-2.5 text-sm font-semibold text-graphite transition-colors hover:text-ink"
+              className="min-h-11 px-5 py-2.5 text-sm font-semibold text-graphite transition-colors hover:text-ink"
             >
               Create another
             </button>
             <button
               onClick={handleDelete}
-              className="ml-auto px-2 py-2.5 text-sm text-graphite transition-colors hover:text-today"
+              className="ml-auto min-h-11 min-w-11 px-2 py-2.5 text-sm text-graphite transition-colors hover:text-today"
             >
               Delete
             </button>
@@ -368,7 +396,41 @@ export default function CreateCollectionForm(): React.JSX.Element {
         </h2>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-8 p-6">
+      <form onSubmit={handleSubmit} className="space-y-6 p-4 sm:p-6">
+        <div>
+          <div className="flex items-center justify-between border-b border-ink pb-2">
+            <h3 className="font-mono text-[11px] uppercase tracking-wider text-ink">
+              Source calendars
+            </h3>
+            <button
+              type="button"
+              onClick={addCalendar}
+              className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink transition-colors hover:text-today"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" /> Add source
+            </button>
+          </div>
+
+          <div className="divide-y divide-rule">
+            {calendars.map((cal, index) => (
+              <CalendarSourceRow
+                key={cal.id}
+                row={cal}
+                index={index}
+                onChange={updateCalendar}
+                onRemove={removeCalendar}
+                canRemove={calendars.length > 1}
+                error={calendarErrors[cal.id]}
+                repeatOf={repeats[index]}
+              />
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-graphite">
+            Colours only help you tell sources apart here. They don’t change
+            your calendar.
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
             <label
@@ -411,7 +473,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
                 placeholder="my-calendar"
                 aria-invalid={customIdError ? true : undefined}
                 aria-describedby="collection-custom-id-hint"
-                className="w-full bg-transparent px-3 py-2.5 font-mono text-sm text-ink placeholder-graphite focus:outline-hidden"
+                className="w-full bg-transparent px-3 py-2.5 font-mono text-base text-ink md:text-sm placeholder-graphite focus:outline-hidden"
               />
             </div>
             <p
@@ -421,35 +483,6 @@ export default function CreateCollectionForm(): React.JSX.Element {
               {customIdError ||
                 'Custom URL identifier — easy to guess, so treat the feed as public. Leave blank for a private random ID.'}
             </p>
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between border-b border-ink pb-2">
-            <h3 className="font-mono text-[11px] uppercase tracking-wider text-ink">
-              Source calendars
-            </h3>
-            <button
-              type="button"
-              onClick={addCalendar}
-              className="flex items-center gap-1.5 text-sm font-semibold text-ink transition-colors hover:text-today"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" /> Add source
-            </button>
-          </div>
-
-          <div className="divide-y divide-rule">
-            {calendars.map((cal, index) => (
-              <CalendarSourceRow
-                key={cal.id}
-                row={cal}
-                index={index}
-                onChange={updateCalendar}
-                onRemove={removeCalendar}
-                canRemove={calendars.length > 1}
-                error={calendarErrors[cal.id]}
-              />
-            ))}
           </div>
         </div>
 

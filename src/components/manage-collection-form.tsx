@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -22,9 +22,13 @@ import {
   ADDED_SOURCE_COLOR,
   FIELD_CLASS,
   createRowId,
-  tokenStorageKey,
+  forgetToken,
+  readStoredToken,
+  storeToken,
 } from '../lib/collection-form'
+import { findRepeatedFeeds } from '../lib/source-link'
 import { useCopyToClipboard } from '../lib/use-copy-to-clipboard'
+import { useUnsavedWarning } from '../lib/use-unsaved-warning'
 import { CalendarSourceRow, formatReadTime } from './calendar-source-row'
 import { SubscribeButtons } from './subscribe-buttons'
 import { DownloadManagementDetails } from './download-management-details'
@@ -43,6 +47,24 @@ function sourceToRow(
     color: source.color,
     enabled: source.enabled,
   }
+}
+
+/** What a save would send, without the row ids. */
+function editsKey(
+  name: string,
+  description: string,
+  rows: CalendarRow[]
+): string {
+  return JSON.stringify([
+    name,
+    description,
+    rows.map(({ url, name: rowName, color, enabled }) => [
+      url,
+      rowName,
+      color,
+      enabled,
+    ]),
+  ])
 }
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error'
@@ -70,6 +92,12 @@ export default function ManageCollectionForm({
   // Keyed by row id, so a status stays with its source when rows are removed.
   const [statuses, setStatuses] = useState<Record<string, SourceStatus>>({})
   const [checkedAt, setCheckedAt] = useState<string | null>(null)
+  // The rows as last loaded or saved, in the server's order.
+  const savedRows = useRef<CalendarRow[]>([])
+  const [savedKey, setSavedKey] = useState<string | null>(null)
+  useUnsavedWarning(
+    savedKey !== null && savedKey !== editsKey(name, description, calendars)
+  )
 
   const checkSources = useCallback(
     async (rows: CalendarRow[], bearer: string): Promise<void> => {
@@ -101,7 +129,7 @@ export default function ManageCollectionForm({
   )
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(tokenStorageKey(guid))
+    const stored = readStoredToken(guid)
     // Syncing from localStorage after mount is intentional: reading it in a
     // lazy initialiser would cause a server/client hydration mismatch.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -117,7 +145,7 @@ export default function ManageCollectionForm({
         // Send the stored token (if any) so the owner sees full source URLs;
         // without it the API returns them masked. Read localStorage directly:
         // the token state may not be synced yet on first load.
-        const storedToken = window.localStorage.getItem(tokenStorageKey(guid))
+        const storedToken = readStoredToken(guid)
         const response = await fetch(
           `/api/collections/${guid}`,
           storedToken
@@ -143,6 +171,8 @@ export default function ManageCollectionForm({
         setDescription(data.description || '')
         const rows = data.calendars.map(sourceToRow)
         setCalendars(rows)
+        savedRows.current = rows
+        setSavedKey(editsKey(data.name, data.description || '', rows))
         setUrlsMasked(data.urlsMasked === true)
         setLoadState('ready')
         // Unmasked URLs mean the stored token is valid, so this is the owner.
@@ -164,8 +194,49 @@ export default function ManageCollectionForm({
 
   const handleTokenChange = (value: string): void => {
     setToken(value)
-    window.localStorage.setItem(tokenStorageKey(guid), value)
+    setError(null)
+    storeToken(guid, value)
   }
+
+  /** Check a token and reveal the hidden links, leaving other edits alone. */
+  const unlock = async (bearer: string): Promise<void> => {
+    if (!bearer) return
+    setError(null)
+    try {
+      const response = await fetch(`/api/collections/${guid}`, {
+        headers: { Authorization: `Bearer ${bearer}` },
+      })
+      if (!response.ok) throw new Error('unavailable')
+      const data: PublicCollectionResponse = await response.json()
+      // A wrong token still reads, but the links stay hidden.
+      if (data.urlsMasked !== false) {
+        setError('That management token is not valid for this collection.')
+        return
+      }
+      const full = new Map(
+        savedRows.current.map((row, index) => [
+          row.id,
+          { shown: row.url, url: data.calendars[index]?.url ?? row.url },
+        ])
+      )
+      const reveal = (row: CalendarRow): CalendarRow => {
+        const match = full.get(row.id)
+        return match?.shown === row.url ? { ...row, url: match.url } : row
+      }
+      savedRows.current = savedRows.current.map(reveal)
+      setSavedKey(
+        editsKey(data.name, data.description || '', savedRows.current)
+      )
+      setCalendars(current => current.map(reveal))
+      setUrlsMasked(false)
+      setVerifiedToken(bearer)
+      void checkSources(savedRows.current, bearer)
+    } catch {
+      setError('Could not check the token. Try again.')
+    }
+  }
+
+  const repeats = findRepeatedFeeds(calendars.map(c => c.url))
 
   const addCalendar = (): void => {
     setCalendars([
@@ -247,6 +318,8 @@ export default function ManageCollectionForm({
       setDescription(data.description || '')
       const rows = data.calendars.map(sourceToRow)
       setCalendars(rows)
+      savedRows.current = rows
+      setSavedKey(editsKey(data.name, data.description || '', rows))
       setUrlsMasked(false)
       setVerifiedToken(token)
       void checkSources(rows, token)
@@ -279,6 +352,7 @@ export default function ManageCollectionForm({
       }
 
       if (response.status === 404) {
+        setSavedKey(null)
         setLoadState('not-found')
         return
       }
@@ -288,7 +362,8 @@ export default function ManageCollectionForm({
         return
       }
 
-      window.localStorage.removeItem(tokenStorageKey(guid))
+      forgetToken(guid)
+      setSavedKey(null)
       router.push('/')
     } catch {
       setError('Could not delete the collection. Try again.')
@@ -336,7 +411,7 @@ export default function ManageCollectionForm({
         </p>
         <Link
           href="/"
-          className="mt-6 inline-block bg-ink px-5 py-2.5 text-sm font-semibold text-paper transition-opacity hover:opacity-85"
+          className="mt-6 inline-flex min-h-11 items-center bg-ink px-5 py-2.5 text-sm font-semibold text-paper transition-opacity hover:opacity-85"
         >
           Create a collection
         </Link>
@@ -356,7 +431,7 @@ export default function ManageCollectionForm({
         <button
           type="button"
           onClick={() => setReloadKey(k => k + 1)}
-          className="inline-block border border-ink px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
+          className="inline-block min-h-11 border border-ink px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
         >
           Retry
         </button>
@@ -384,7 +459,7 @@ export default function ManageCollectionForm({
             <button
               type="button"
               onClick={() => copyFeedUrl(feedUrl)}
-              className="shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
+              className="min-w-12 shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
               aria-label="Copy subscription URL"
             >
               {copied ? (
@@ -406,14 +481,33 @@ export default function ManageCollectionForm({
             <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
             Management token
           </label>
-          <input
-            id="management-token"
-            type="text"
-            value={token}
-            onChange={e => handleTokenChange(e.target.value)}
-            placeholder="Paste your management token"
-            className={`mt-2 font-mono ${FIELD_CLASS}`}
-          />
+          <div className="mt-2 flex gap-2">
+            <input
+              id="management-token"
+              type="text"
+              value={token}
+              onChange={e => handleTokenChange(e.target.value)}
+              onPaste={e => void unlock(e.clipboardData.getData('text').trim())}
+              onKeyDown={e => {
+                // Enter checks the token; it must not save the form.
+                if (e.key !== 'Enter') return
+                e.preventDefault()
+                void unlock(token.trim())
+              }}
+              placeholder="Paste your management token"
+              autoComplete="off"
+              className={`min-w-0 flex-1 font-mono ${FIELD_CLASS}`}
+            />
+            {token && token !== verifiedToken && (
+              <button
+                type="button"
+                onClick={() => void unlock(token.trim())}
+                className="min-h-11 shrink-0 border border-ink px-4 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
+              >
+                Unlock
+              </button>
+            )}
+          </div>
           <p className="mt-1.5 text-xs text-graphite">
             Required to save or delete this collection. It was shown once when
             the collection was created.
@@ -466,7 +560,7 @@ export default function ManageCollectionForm({
             <button
               type="button"
               onClick={addCalendar}
-              className="flex items-center gap-1.5 text-sm font-semibold text-ink transition-colors hover:text-today"
+              className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink transition-colors hover:text-today"
             >
               <Plus className="h-4 w-4" aria-hidden="true" /> Add source
             </button>
@@ -488,8 +582,8 @@ export default function ManageCollectionForm({
           {urlsMasked && (
             <p className="mt-3 text-sm text-graphite">
               Source links are partly hidden (…) because no management token was
-              provided. Saving keeps the hidden links unchanged; enter your
-              token and save to see them in full.
+              provided. Saving keeps the hidden links unchanged; paste your
+              token above to see them in full.
             </p>
           )}
 
@@ -504,9 +598,14 @@ export default function ManageCollectionForm({
                 canRemove={calendars.length > 1}
                 showEnabled
                 status={statuses[cal.id]}
+                repeatOf={repeats[index]}
               />
             ))}
           </div>
+          <p className="mt-2 text-xs text-graphite">
+            Colours only help you tell sources apart here. They don’t change
+            your calendar.
+          </p>
         </div>
 
         {error && (

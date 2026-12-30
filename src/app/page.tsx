@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import LiveStatus from '../components/live-status'
 import CreateCollectionForm from '../components/create-collection-form'
+import { DeviceCollections } from '../components/device-collections'
 import { MergeDiagram } from '../components/merge-diagram'
 
 export const metadata: Metadata = {
@@ -29,22 +30,22 @@ export default function HomePage(): React.JSX.Element {
   return (
     <div className="mx-auto max-w-6xl px-5 sm:px-8">
       {/* Hero: the transformation, stated and then shown. */}
-      <section className="grid gap-10 border-b border-rule py-14 md:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:gap-16">
+      <section className="grid gap-8 border-b border-rule py-6 md:py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:gap-16">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-graphite">
+          <p className="hidden font-mono text-xs uppercase tracking-[0.18em] text-graphite sm:block">
             iCal feed aggregator
           </p>
-          <h1 className="mt-5 font-display text-[2.75rem] font-extrabold leading-[0.95] tracking-tightest text-ink sm:text-6xl sm:leading-none">
+          <h1 className="mt-3 font-display text-[2.25rem] font-extrabold leading-[0.95] tracking-tightest text-ink sm:text-5xl sm:leading-none">
             Many calendars.
             <br />
             <span className="text-today">One URL.</span>
           </h1>
-          <p className="mt-6 max-w-md text-[17px] leading-relaxed text-graphite">
+          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-graphite md:text-[17px]">
             Point this at every .ics feed you care about. It fetches them all,
             merges the events, and serves the result at a single address your
             calendar app can subscribe to.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-graphite">
+          <div className="mt-4 hidden flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-graphite sm:flex">
             <span>No account</span>
             <span aria-hidden="true" className="text-rule">
               /
@@ -61,8 +62,9 @@ export default function HomePage(): React.JSX.Element {
       </section>
 
       {/* The form is the product. It gets the wide column. */}
-      <section className="grid gap-12 py-14 lg:grid-cols-12 lg:gap-16">
+      <section className="grid gap-12 py-6 md:py-8 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-7">
+          <DeviceCollections />
           <CreateCollectionForm />
         </div>
 

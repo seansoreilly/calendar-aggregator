@@ -42,7 +42,7 @@ const MERGED = [
 export function MergeDiagram(): React.JSX.Element {
   return (
     <div
-      className="grid gap-6 sm:gap-8 md:grid-cols-[1fr_auto_1fr] md:items-stretch"
+      className="hidden gap-6 sm:gap-8 md:grid md:grid-cols-[1fr_auto_1fr] md:items-stretch"
       aria-hidden="true"
     >
       {/* Source feeds */}

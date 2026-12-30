@@ -1,7 +1,10 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { Trash2 } from 'lucide-react'
+import { twMerge } from 'tailwind-merge'
 import { CalendarRow, FIELD_CLASS } from '../lib/collection-form'
 import { SourceStatus } from '../types/calendar'
+import { FindLinkHelp } from './find-link-help'
+import { MISSING_SCHEME_MESSAGE, describeWrongLink } from '../lib/source-link'
 
 interface CalendarSourceRowProps {
   row: CalendarRow
@@ -16,6 +19,8 @@ interface CalendarSourceRowProps {
   error?: string | undefined
   showEnabled?: boolean
   status?: SourceStatus | undefined
+  /** 1-based position of an earlier row with the same feed. */
+  repeatOf?: number | undefined
 }
 
 const LAST_GOOD_FORMAT: Intl.DateTimeFormatOptions = {
@@ -54,6 +59,7 @@ export function CalendarSourceRow({
   error,
   showEnabled = false,
   status,
+  repeatOf,
 }: CalendarSourceRowProps): React.JSX.Element {
   // Field ids come from useId rather than row.id: row ids are time-based and
   // differ between server and client render, which would break hydration.
@@ -61,6 +67,15 @@ export function CalendarSourceRow({
   const nameFieldId = `${fieldId}-name`
   const urlFieldId = `${fieldId}-url`
   const enabledFieldId = `${fieldId}-enabled`
+
+  const wrongLink = describeWrongLink(row.url)
+  const urlRef = useRef<HTMLInputElement>(null)
+  // The browser rejects a scheme-less address before submit; give it our words.
+  useEffect(() => {
+    urlRef.current?.setCustomValidity(
+      wrongLink === MISSING_SCHEME_MESSAGE ? wrongLink : ''
+    )
+  }, [wrongLink])
 
   return (
     <div className="flex items-start gap-2 py-4 sm:gap-3">
@@ -72,11 +87,61 @@ export function CalendarSourceRow({
       </span>
 
       <div className="min-w-0 flex-1 space-y-2">
+        <div>
+          <label htmlFor={urlFieldId} className="sr-only">
+            Calendar URL
+          </label>
+          <input
+            id={urlFieldId}
+            ref={urlRef}
+            type="url"
+            required
+            value={row.url}
+            onChange={e => onChange(index, 'url', e.target.value)}
+            placeholder="https://calendar.google.com/.../basic.ics"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${urlFieldId}-error` : undefined}
+            className={twMerge(
+              FIELD_CLASS,
+              'font-mono md:text-xs',
+              error && 'border-today'
+            )}
+          />
+          {error && (
+            <p id={`${urlFieldId}-error`} className="mt-1.5 text-xs text-today">
+              {error}
+            </p>
+          )}
+          {wrongLink && wrongLink !== error && (
+            <p role="status" className="mt-1.5 text-xs text-today">
+              {wrongLink}
+            </p>
+          )}
+          {repeatOf && (
+            <p role="status" className="mt-1.5 text-xs text-today">
+              Same link as calendar {repeatOf}. Its events will only appear
+              once.
+            </p>
+          )}
+          {index === 0 && <FindLinkHelp />}
+          {status?.state === 'failing' && (
+            <p className="mt-1.5 text-xs text-today">
+              <strong>Not loading.</strong> {status.error}.{' '}
+              {failureConsequence(status.lastGoodAt)}
+            </p>
+          )}
+          {status && status.state !== 'disabled' && (
+            <p className="mt-1.5 text-xs text-graphite">
+              {lastReadSummary(status.lastGoodAt, status.eventCount)}
+            </p>
+          )}
+        </div>
+
         {/* Wraps on phones so the name keeps a usable width. */}
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
           <div className="relative shrink-0 focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ink">
             <div
-              className="pointer-events-none h-full w-10 border border-rule"
+              className="pointer-events-none h-full min-h-11 w-11 border border-rule"
               style={{ backgroundColor: row.color }}
             />
             <input
@@ -87,7 +152,7 @@ export function CalendarSourceRow({
               className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             />
           </div>
-          <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-0">
+          <div className="min-w-0 flex-1 basis-[calc(100%-3.25rem)] sm:basis-0">
             <label htmlFor={nameFieldId} className="sr-only">
               Calendar name
             </label>
@@ -115,39 +180,6 @@ export function CalendarSourceRow({
               />
               Enabled
             </label>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor={urlFieldId} className="sr-only">
-            Calendar URL
-          </label>
-          <input
-            id={urlFieldId}
-            type="url"
-            required
-            value={row.url}
-            onChange={e => onChange(index, 'url', e.target.value)}
-            placeholder="https://calendar.google.com/.../basic.ics"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${urlFieldId}-error` : undefined}
-            className={`${FIELD_CLASS} font-mono text-xs ${error ? 'border-today' : ''}`}
-          />
-          {error && (
-            <p id={`${urlFieldId}-error`} className="mt-1.5 text-xs text-today">
-              {error}
-            </p>
-          )}
-          {status?.state === 'failing' && (
-            <p className="mt-1.5 text-xs text-today">
-              <strong>Not loading.</strong> {status.error}.{' '}
-              {failureConsequence(status.lastGoodAt)}
-            </p>
-          )}
-          {status && status.state !== 'disabled' && (
-            <p className="mt-1.5 text-xs text-graphite">
-              {lastReadSummary(status.lastGoodAt, status.eventCount)}
-            </p>
           )}
         </div>
       </div>
