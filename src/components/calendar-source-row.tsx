@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { Trash2 } from 'lucide-react'
+import { twMerge } from 'tailwind-merge'
 import { CalendarRow, FIELD_CLASS } from '../lib/collection-form'
 import { SourceStatus } from '../types/calendar'
 import { FindLinkHelp } from './find-link-help'
@@ -90,7 +91,7 @@ export function CalendarSourceRow({
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
           <div className="relative shrink-0 focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ink">
             <div
-              className="pointer-events-none h-full w-10 border border-rule"
+              className="pointer-events-none h-full min-h-11 w-11 border border-rule"
               style={{ backgroundColor: row.color }}
             />
             <input
@@ -146,7 +147,11 @@ export function CalendarSourceRow({
             placeholder="https://calendar.google.com/.../basic.ics"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${urlFieldId}-error` : undefined}
-            className={`${FIELD_CLASS} font-mono text-xs ${error ? 'border-today' : ''}`}
+            className={twMerge(
+              FIELD_CLASS,
+              'font-mono md:text-xs',
+              error && 'border-today'
+            )}
           />
           {error && (
             <p id={`${urlFieldId}-error`} className="mt-1.5 text-xs text-today">

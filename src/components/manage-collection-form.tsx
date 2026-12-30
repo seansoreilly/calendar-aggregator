@@ -411,7 +411,7 @@ export default function ManageCollectionForm({
         </p>
         <Link
           href="/"
-          className="mt-6 inline-block bg-ink px-5 py-2.5 text-sm font-semibold text-paper transition-opacity hover:opacity-85"
+          className="mt-6 inline-flex min-h-11 items-center bg-ink px-5 py-2.5 text-sm font-semibold text-paper transition-opacity hover:opacity-85"
         >
           Create a collection
         </Link>
@@ -431,7 +431,7 @@ export default function ManageCollectionForm({
         <button
           type="button"
           onClick={() => setReloadKey(k => k + 1)}
-          className="inline-block border border-ink px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
+          className="inline-block min-h-11 border border-ink px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
         >
           Retry
         </button>
@@ -459,7 +459,7 @@ export default function ManageCollectionForm({
             <button
               type="button"
               onClick={() => copyFeedUrl(feedUrl)}
-              className="shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
+              className="min-w-12 shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
               aria-label="Copy subscription URL"
             >
               {copied ? (
@@ -560,7 +560,7 @@ export default function ManageCollectionForm({
             <button
               type="button"
               onClick={addCalendar}
-              className="flex items-center gap-1.5 text-sm font-semibold text-ink transition-colors hover:text-today"
+              className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink transition-colors hover:text-today"
             >
               <Plus className="h-4 w-4" aria-hidden="true" /> Add source
             </button>

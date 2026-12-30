@@ -292,7 +292,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
                   copyToClipboard(successUrl)
                   trackEvent('feed_url_copied')
                 }}
-                className="shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
+                className="min-w-12 shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
                 aria-label="Copy subscription URL"
               >
                 {copied ? (
@@ -321,7 +321,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
                 </code>
                 <button
                   onClick={() => copyTokenToClipboard(successToken)}
-                  className="shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
+                  className="min-w-12 shrink-0 border-l border-rule px-4 text-graphite transition-colors hover:bg-ink hover:text-paper"
                   aria-label="Copy management token"
                 >
                   {tokenCopied ? (
@@ -358,27 +358,27 @@ export default function CreateCollectionForm(): React.JSX.Element {
               href={successUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="bg-ink px-5 py-2.5 text-sm font-semibold text-paper transition-opacity hover:opacity-85"
+              className="inline-flex min-h-11 items-center bg-ink px-5 py-2.5 text-sm font-semibold text-paper transition-opacity hover:opacity-85"
             >
               Open the feed
             </a>
             {successGuid && (
               <a
                 href={`/manage/${successGuid}`}
-                className="border border-ink px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
+                className="inline-flex min-h-11 items-center border border-ink px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
               >
                 Manage collection
               </a>
             )}
             <button
               onClick={resetForm}
-              className="px-5 py-2.5 text-sm font-semibold text-graphite transition-colors hover:text-ink"
+              className="min-h-11 px-5 py-2.5 text-sm font-semibold text-graphite transition-colors hover:text-ink"
             >
               Create another
             </button>
             <button
               onClick={handleDelete}
-              className="ml-auto px-2 py-2.5 text-sm text-graphite transition-colors hover:text-today"
+              className="ml-auto min-h-11 min-w-11 px-2 py-2.5 text-sm text-graphite transition-colors hover:text-today"
             >
               Delete
             </button>
@@ -405,7 +405,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
             <button
               type="button"
               onClick={addCalendar}
-              className="flex items-center gap-1.5 text-sm font-semibold text-ink transition-colors hover:text-today"
+              className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink transition-colors hover:text-today"
             >
               <Plus className="h-4 w-4" aria-hidden="true" /> Add source
             </button>
@@ -469,7 +469,7 @@ export default function CreateCollectionForm(): React.JSX.Element {
                 placeholder="my-calendar"
                 aria-invalid={customIdError ? true : undefined}
                 aria-describedby="collection-custom-id-hint"
-                className="w-full bg-transparent px-3 py-2.5 font-mono text-sm text-ink placeholder-graphite focus:outline-hidden"
+                className="w-full bg-transparent px-3 py-2.5 font-mono text-base text-ink md:text-sm placeholder-graphite focus:outline-hidden"
               />
             </div>
             <p
