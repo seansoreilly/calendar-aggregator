@@ -587,6 +587,11 @@ export default function ManageCollectionForm({
             </p>
           )}
 
+          <p className="mt-2 text-xs text-graphite">
+            Colours only help you tell sources apart here. They don’t change
+            your calendar.
+          </p>
+
           <div className="divide-y divide-rule">
             {calendars.map((cal, index) => (
               <CalendarSourceRow
