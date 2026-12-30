@@ -368,7 +368,36 @@ export default function CreateCollectionForm(): React.JSX.Element {
         </h2>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-8 p-6">
+      <form onSubmit={handleSubmit} className="space-y-6 p-4 sm:p-6">
+        <div>
+          <div className="flex items-center justify-between border-b border-ink pb-2">
+            <h3 className="font-mono text-[11px] uppercase tracking-wider text-ink">
+              Source calendars
+            </h3>
+            <button
+              type="button"
+              onClick={addCalendar}
+              className="flex items-center gap-1.5 text-sm font-semibold text-ink transition-colors hover:text-today"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" /> Add source
+            </button>
+          </div>
+
+          <div className="divide-y divide-rule">
+            {calendars.map((cal, index) => (
+              <CalendarSourceRow
+                key={cal.id}
+                row={cal}
+                index={index}
+                onChange={updateCalendar}
+                onRemove={removeCalendar}
+                canRemove={calendars.length > 1}
+                error={calendarErrors[cal.id]}
+              />
+            ))}
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
             <label
@@ -421,35 +450,6 @@ export default function CreateCollectionForm(): React.JSX.Element {
               {customIdError ||
                 'Custom URL identifier — easy to guess, so treat the feed as public. Leave blank for a private random ID.'}
             </p>
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between border-b border-ink pb-2">
-            <h3 className="font-mono text-[11px] uppercase tracking-wider text-ink">
-              Source calendars
-            </h3>
-            <button
-              type="button"
-              onClick={addCalendar}
-              className="flex items-center gap-1.5 text-sm font-semibold text-ink transition-colors hover:text-today"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" /> Add source
-            </button>
-          </div>
-
-          <div className="divide-y divide-rule">
-            {calendars.map((cal, index) => (
-              <CalendarSourceRow
-                key={cal.id}
-                row={cal}
-                index={index}
-                onChange={updateCalendar}
-                onRemove={removeCalendar}
-                canRemove={calendars.length > 1}
-                error={calendarErrors[cal.id]}
-              />
-            ))}
           </div>
         </div>
 
